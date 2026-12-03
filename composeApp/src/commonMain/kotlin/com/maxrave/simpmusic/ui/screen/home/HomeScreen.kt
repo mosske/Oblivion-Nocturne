@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
@@ -206,6 +207,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import oblivionnocturne.composeapp.generated.resources.Res
+import oblivionnocturne.composeapp.generated.resources.oblivion_owl
 import oblivionnocturne.composeapp.generated.resources.all
 import oblivionnocturne.composeapp.generated.resources.cancel
 import oblivionnocturne.composeapp.generated.resources.chart
@@ -1082,7 +1084,6 @@ fun HomeScreen(
                     CreateActions(
                         backdrop = chipBackdrop,
                         navController = navController,
-                        onSettings = { navController.navigate(SettingsDestination) },
                     )
                 }
                 Row(
@@ -1092,11 +1093,18 @@ fun HomeScreen(
                             .height(56.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.padding(start = 16.dp, end = 8.dp)) {
-                        HomeAccountButton(
-                            accountName = accountInfo?.first,
-                            thumbnailUrl = accountInfo?.second,
-                            navController = navController,
+                    Row(
+                        modifier = Modifier.padding(start = 16.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(Res.drawable.oblivion_owl),
+                            contentDescription = "Oblivion Nocturne",
+                            modifier =
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
                         )
                     }
                     BoxWithConstraints(
@@ -1143,13 +1151,15 @@ fun HomeScreen(
                                     backdrop = chipBackdrop,
                                 )
                             }
-                            if (!createPinned) {
-                                Box(Modifier.padding(start = 8.dp)) { createActions() }
-                            }
+
                         }
                     }
-                    if (createPinned) {
-                        Box(Modifier.padding(start = 8.dp, end = 16.dp)) { createActions() }
+                    Box(Modifier.padding(start = 8.dp, end = 16.dp)) {
+                        HomeAccountButton(
+                            accountName = accountInfo?.first,
+                            thumbnailUrl = accountInfo?.second,
+                            navController = navController,
+                        )
                     }
                 }
             }

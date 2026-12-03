@@ -1,5 +1,21 @@
 package com.oblivion.nocturne.ui.screen.library
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.oblivion.nocturne.ui.icon.PeopleAlt
+import com.oblivion.nocturne.ui.icon.SimpIcons
+import org.jetbrains.compose.resources.painterResource
+import oblivionnocturne.composeapp.generated.resources.oblivion_owl
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -197,11 +213,43 @@ fun MixForYouScreen(
         ) {
             TopAppBar(
                 title = {
-                    Text(
-                        text = stringResource(Res.string.mix_for_you),
-                        style = typo().titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(Res.drawable.oblivion_owl),
+                            contentDescription = "Oblivion Nocturne",
+                            modifier =
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
+                        )
+                        Text(
+                            text = stringResource(Res.string.mix_for_you),
+                            style = typo().titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                },
+                actions = {
+                    Box(modifier = Modifier.padding(end = 12.dp)) {
+                        AsyncImage(
+                            model =
+                                ImageRequest
+                                    .Builder(LocalPlatformContext.current)
+                                    .data(null)
+                                    .crossfade(550)
+                                    .build(),
+                            placeholder = null,
+                            error = null,
+                            contentDescription = null,
+                            modifier =
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape),
+                        )
+                    }
                 },
                 colors =
                     TopAppBarDefaults.topAppBarColors(

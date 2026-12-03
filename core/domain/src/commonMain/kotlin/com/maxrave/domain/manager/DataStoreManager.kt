@@ -716,4 +716,8 @@ interface DataStoreManager {
         const val AUTO_BACKUP_FREQUENCY_WEEKLY = "weekly"
         const val AUTO_BACKUP_FREQUENCY_MONTHLY = "monthly"
     }
+
+    val hiddenPlaylistKeys: Flow<Set<String>>
+
+    suspend fun setHiddenPlaylistKeys(keys: Set<String>)
 }

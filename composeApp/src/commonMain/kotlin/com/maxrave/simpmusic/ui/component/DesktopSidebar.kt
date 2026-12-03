@@ -159,14 +159,13 @@ fun DesktopSidebar(
         listOfNotNull(
             BottomNavScreen.Home,
             BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
-            BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
             BottomNavScreen.Search,
         )
     var selectedIndex by rememberSaveable { mutableIntStateOf(BottomNavScreen.Home.ordinal) }
     // A tab can disappear under the user (tracking turned off, YouTube session ended); fall back to
     // Home so nothing is left highlighted.
     LaunchedEffect(showAnalyticsTab, showMixForYouTab) {
-        if ((!showAnalyticsTab && selectedIndex == BottomNavScreen.Analytics.ordinal) ||
+        if (
             (!showMixForYouTab && selectedIndex == BottomNavScreen.MixForYou.ordinal)
         ) {
             selectedIndex = BottomNavScreen.Home.ordinal

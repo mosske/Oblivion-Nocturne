@@ -27,16 +27,19 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavController
 import com.oblivion.nocturne.common.Config
@@ -215,34 +218,61 @@ fun LoginScreen(
                 }
             } else {
                 // WebView for YouTube Music login, unchanged on Android.
+                var isProcessingLogin by remember { mutableStateOf(false) }
+                val cookieManager = remember { createWebViewCookieManager() }
+                val attemptLoginHandover: suspend (String) -> Unit = { candidateUrl ->
+                    if (!isProcessingLogin) {
+                        isProcessingLogin = true
+                        try {
+                            val rawCookie =
+                                cookieManager
+                                    .getCookie(Config.YOUTUBE_MUSIC_MAIN_URL)
+                                    .ifEmpty { cookieManager.getCookie(candidateUrl) }
+                            val hasAuthCookie =
+                                rawCookie.contains("SAPISID") ||
+                                    rawCookie.contains("__Secure-3PAPISID") ||
+                                    rawCookie.contains("SID=")
+                            if (rawCookie.isNotEmpty() && hasAuthCookie) {
+                                val success = settingsViewModel.addAccount(rawCookie)
+                                if (success) {
+                                    cookieManager.removeAllCookies()
+                                    viewModel.makeToast(getString(Res.string.login_success))
+                                    navController.navigateUp()
+                                } else {
+                                    viewModel.makeToast(getString(Res.string.login_failed))
+                                }
+                            }
+                        } finally {
+                            isProcessingLogin = false
+                        }
+                    }
+                }
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer =
+                        LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) {
+                                coroutineScope.launch {
+                                    attemptLoginHandover(Config.YOUTUBE_MUSIC_MAIN_URL)
+                                }
+                            }
+                        }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+
                 PlatformWebView(
                     state,
                     Config.LOG_IN_URL,
                     aboveContent = {
                         manualLogin()
                     },
-                    clearCookies = true,
+                    clearCookies = false,
                 ) { url ->
                     Logger.d("LogInScreen", "Current URL: $url")
-                    if (url == Config.YOUTUBE_MUSIC_MAIN_URL) {
+                    if (url.startsWith(Config.YOUTUBE_MUSIC_MAIN_URL)) {
                         coroutineScope.launch {
-                            val success =
-                                createWebViewCookieManager()
-                                    .getCookie(url)
-                                    .takeIf {
-                                        it.isNotEmpty()
-                                    }?.let {
-                                        settingsViewModel.addAccount(it)
-                                    } ?: false
-
-                            createWebViewCookieManager().removeAllCookies()
-
-                            if (success) {
-                                viewModel.makeToast(getString(Res.string.login_success))
-                                navController.navigateUp()
-                            } else {
-                                viewModel.makeToast(getString(Res.string.login_failed))
-                            }
+                            attemptLoginHandover(url)
                         }
                     }
                 }

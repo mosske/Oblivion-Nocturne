@@ -136,6 +136,16 @@ interface LocalPlaylistRepository {
         errorMessage: String,
     ): Flow<LocalResource<String>>
 
+    fun updatePlaylistDetailsLocalPlaylist(
+        id: Long,
+        newTitle: String,
+        newDescription: String,
+        newVisibility: String,
+        updatedMessage: String,
+        updatedYtMessage: String,
+        errorMessage: String,
+    ): Flow<LocalResource<String>>
+
     fun updateThumbnailLocalPlaylist(
         id: Long,
         newThumbnail: String,

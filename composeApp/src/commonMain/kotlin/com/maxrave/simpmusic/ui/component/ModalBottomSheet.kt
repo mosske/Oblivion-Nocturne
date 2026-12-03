@@ -202,6 +202,7 @@ import oblivionnocturne.composeapp.generated.resources.Res
 import oblivionnocturne.composeapp.generated.resources.oblivion_owl
 import oblivionnocturne.composeapp.generated.resources.add_lyrics
 import oblivionnocturne.composeapp.generated.resources.add_to_a_playlist
+import oblivionnocturne.composeapp.generated.resources.remove_from_playlist
 import oblivionnocturne.composeapp.generated.resources.add_to_queue
 import oblivionnocturne.composeapp.generated.resources.add_to_queue_disabled_endless
 import oblivionnocturne.composeapp.generated.resources.add_to_queue_disabled_radio
@@ -1697,17 +1698,47 @@ fun NowPlayingBottomSheet(
                     if (queuePosition != null) {
                         QueueItemActions(position = queuePosition, onDone = hideModalBottomSheet)
                     }
-                    Crossfade(targetState = onDelete != null) {
-                        if (it) {
-                            ActionButton(
-                                icon = SimpIcons.Delete,
-                                text = Res.string.delete_song_from_playlist,
-                            ) {
-                                hideModalBottomSheet()
-                                onDelete?.invoke()
-                            }
-                        }
+                    var showRemoveFromPlaylistConfirm by remember { mutableStateOf(false) }
+                    if (showRemoveFromPlaylistConfirm) {
+                        AlertDialog(
+                            containerColor = rememberSurfaceDarkColors().container,
+                            onDismissRequest = { showRemoveFromPlaylistConfirm = false },
+                            title = {
+                                Text(
+                                    text = stringResource(Res.string.delete_song_from_playlist),
+                                    style = typo().titleMedium,
+                                )
+                            },
+                            text = {
+                                Text(
+                                    text = "Remove \"${uiState.songUIState.title}\" from this playlist and sync with YouTube?",
+                                    style = typo().bodyMedium,
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        showRemoveFromPlaylistConfirm = false
+                                        hideModalBottomSheet()
+                                        onDelete?.invoke()
+                                    },
+                                ) {
+                                    Text(
+                                        text = "Confirm",
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = { showRemoveFromPlaylistConfirm = false },
+                                ) {
+                                    Text(text = stringResource(Res.string.cancel))
+                                }
+                            },
+                        )
                     }
+
                     Crossfade(targetState = onLibraryDelete != null) {
                         if (it) {
                             ActionButton(
@@ -1796,6 +1827,14 @@ fun NowPlayingBottomSheet(
                     ) {
                         viewModel.resetPlaylists()
                         addToAPlaylist = true
+                    }
+                    if (onDelete != null) {
+                        ActionButton(
+                            icon = SimpIcons.Delete,
+                            text = Res.string.remove_from_playlist,
+                        ) {
+                            showRemoveFromPlaylistConfirm = true
+                        }
                     }
                     // A queue row is already in the queue: its own rows above move it instead.
                     if (queuePosition == null) {
@@ -2675,7 +2714,58 @@ fun AddToPlaylistModalBottomSheet(
                     )
 
                     val chipRowState = rememberScrollState()
-                    var isYouTubePlaylistClicked by remember { mutableStateOf(false) }
+                    var isYouTubePlaylistClicked by remember(listYouTubePlaylist.isNotEmpty()) {
+                        mutableStateOf(listYouTubePlaylist.isNotEmpty())
+                    }
+                    var showCreatePlaylistPrompt by remember { mutableStateOf(false) }
+                    var newPlaylistTitle by remember { mutableStateOf("") }
+                    if (showCreatePlaylistPrompt) {
+                        AlertDialog(
+                            containerColor = rememberSurfaceDarkColors().container,
+                            onDismissRequest = { showCreatePlaylistPrompt = false },
+                            title = {
+                                Text(
+                                    text = "Create New Playlist",
+                                    style = typo().titleMedium,
+                                )
+                            },
+                            text = {
+                                OutlinedTextField(
+                                    value = newPlaylistTitle,
+                                    onValueChange = { newPlaylistTitle = it },
+                                    singleLine = true,
+                                    label = { Text(text = stringResource(Res.string.title)) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        val trimmed = newPlaylistTitle.trim()
+                                        if (trimmed.isNotEmpty()) {
+                                            showCreatePlaylistPrompt = false
+                                            newPlaylistTitle = ""
+                                            val draft = LocalPlaylistEntity(title = trimmed)
+                                            onClick(draft)
+                                            hideModalBottomSheet()
+                                        }
+                                    },
+                                ) {
+                                    Text(text = stringResource(Res.string.save))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = {
+                                        showCreatePlaylistPrompt = false
+                                        newPlaylistTitle = ""
+                                    },
+                                ) {
+                                    Text(text = stringResource(Res.string.cancel))
+                                }
+                            },
+                        )
+                    }
                     if (listYouTubePlaylist.isNotEmpty()) {
                         Row(
                             modifier =
@@ -2688,15 +2778,39 @@ fun AddToPlaylistModalBottomSheet(
                         ) {
                             Chip(
                                 isAnimated = false,
+                                isSelected = isYouTubePlaylistClicked,
+                                text = stringResource(Res.string.your_youtube_playlists),
+                                onClick = { isYouTubePlaylistClicked = true },
+                            )
+                            Chip(
+                                isAnimated = false,
                                 isSelected = !isYouTubePlaylistClicked,
                                 text = stringResource(Res.string.your_playlists),
                                 onClick = { isYouTubePlaylistClicked = false },
                             )
-                            Chip(
-                                isAnimated = false,
-                                isSelected = isYouTubePlaylistClicked,
-                                text = stringResource(Res.string.your_youtube_playlists),
-                                onClick = { isYouTubePlaylistClicked = true },
+                        }
+                    }
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 3.dp)
+                                .clickable { showCreatePlaylistPrompt = true },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
+                        ) {
+                            Icon(
+                                imageVector = SimpIcons.AddCircleOutline,
+                                contentDescription = "Create New Playlist",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Create New Playlist",
+                                style = typo().labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -2900,8 +3014,11 @@ fun PlaylistBottomSheet(
     onDismiss: () -> Unit,
     playlistId: String,
     playlistName: String,
+    playlistDescription: String = "",
+    playlistVisibility: String = "PRIVATE",
     isYourYouTubePlaylist: Boolean,
     onEditTitle: (newTitle: String) -> Unit = {},
+    onEditPlaylistDetails: (newTitle: String, newDescription: String, newVisibility: String) -> Unit = { t, _, _ -> onEditTitle(t) },
     onSaveToLocal: () -> Unit,
     onAddToQueue: (() -> Unit)? = null,
     localPlaylistRepository: LocalPlaylistRepository = koinInject(),
@@ -2918,15 +3035,64 @@ fun PlaylistBottomSheet(
             }
         }
     var showEditTitle by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    if (showDeleteConfirm) {
+        AlertDialog(
+            containerColor = rememberSurfaceDarkColors().container,
+            onDismissRequest = { showDeleteConfirm = false },
+            title = {
+                Text(
+                    text = stringResource(Res.string.delete_playlist),
+                    style = typo().titleMedium,
+                )
+            },
+            text = {
+                Text(
+                    text =
+                        if (isYourYouTubePlaylist) {
+                            "Delete \"$playlistName\" from your library and YouTube?"
+                        } else {
+                            "Delete \"$playlistName\" from your library?"
+                        },
+                    style = typo().bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        hideModalBottomSheet()
+                    },
+                ) {
+                    Text(
+                        text = "Confirm",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteConfirm = false },
+                ) {
+                    Text(text = stringResource(Res.string.cancel))
+                }
+            },
+        )
+    }
+
     if (showEditTitle) {
-        var newTitle by remember { mutableStateOf(playlistName) }
+        var newTitle by remember(playlistName) { mutableStateOf(playlistName) }
+        var newDescription by remember(playlistId, playlistDescription) { mutableStateOf(playlistDescription) }
+        var selectedVisibility by remember(playlistId, playlistVisibility) {
+            mutableStateOf(playlistVisibility.ifBlank { "PRIVATE" }.uppercase())
+        }
         val showEditTitleSheetState =
             rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val hideEditTitleBottomSheet: () -> Unit =
             {
                 coroutineScope.launch {
                     showEditTitleSheetState.hide()
-                    onDismiss()
+                    showEditTitle = false
                 }
             }
         ModalBottomSheet(
@@ -2935,43 +3101,159 @@ fun PlaylistBottomSheet(
             containerColor = Color.Transparent,
             contentColor = Color.Transparent,
             dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
+            scrimColor = Color.Black.copy(alpha = .65f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                colors = CardDefaults.cardColors().copy(containerColor = Color(0xFF17131B)),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier = Modifier.width(60.dp).height(4.dp),
-                        colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                        shape = RoundedCornerShape(50),
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = SimpIcons.Edit,
+                                contentDescription = null,
+                                tint = Color(0xFFF3C669),
+                            )
+                            Text(
+                                text = "EDIT PLAYLIST DETAILS",
+                                style = typo().titleMedium,
+                                color = Color.White,
+                            )
+                        }
+                        IconButton(onClick = hideEditTitleBottomSheet) {
+                            Icon(
+                                imageVector = SimpIcons.Close,
+                                contentDescription = stringResource(Res.string.cancel),
+                                tint = Color.White.copy(alpha = 0.75f),
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "TITLE *",
+                        style = typo().labelSmall,
+                        color = Color.White.copy(alpha = 0.7f),
+                    )
                     OutlinedTextField(
                         value = newTitle,
                         onValueChange = { s -> newTitle = s },
-                        label = { Text(text = stringResource(Res.string.title)) },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(modifier = Modifier.height(5.dp))
-                    val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
-                    TextButton(
-                        onClick = {
-                            if (newTitle.isBlank()) {
-                                showToast(playlistNameError, ToastGravity.Bottom)
-                            } else {
-                                onEditTitle(newTitle)
-                                hideEditTitleBottomSheet()
-                                hideModalBottomSheet()
+
+                    Text(
+                        text = "DESCRIPTION",
+                        style = typo().labelSmall,
+                        color = Color.White.copy(alpha = 0.7f),
+                    )
+                    OutlinedTextField(
+                        value = newDescription,
+                        onValueChange = { s -> newDescription = s },
+                        minLines = 2,
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Text(
+                        text = "SET VISIBILITY",
+                        style = typo().labelSmall,
+                        color = Color.White.copy(alpha = 0.7f),
+                    )
+                    val visibilityOptions =
+                        listOf(
+                            Triple("PUBLIC", "Public", "Anyone can search for and view"),
+                            Triple("UNLISTED", "Unlisted", "Anyone with the link can view"),
+                            Triple("PRIVATE", "Private", "Only you can view"),
+                        )
+                    visibilityOptions.forEach { (code, label, subtitle) ->
+                        val isSelected = selectedVisibility == code
+                        Card(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { selectedVisibility = code },
+                            shape = RoundedCornerShape(12.dp),
+                            colors =
+                                CardDefaults.cardColors().copy(
+                                    containerColor =
+                                        if (isSelected) Color(0xFF2B2216)
+                                        else Color.White.copy(alpha = 0.05f),
+                                ),
+                        ) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = label,
+                                        style = typo().bodyLarge,
+                                        color = Color.White,
+                                    )
+                                    Text(
+                                        text = subtitle,
+                                        style = typo().bodySmall,
+                                        color = Color.White.copy(alpha = 0.65f),
+                                    )
+                                }
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = SimpIcons.CheckCircle,
+                                        contentDescription = null,
+                                        tint = Color(0xFFF3C669),
+                                    )
+                                }
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth().align(Alignment.CenterHorizontally),
+                        }
+                    }
+
+                    val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                     ) {
-                        Text(text = stringResource(Res.string.save))
+                        TextButton(onClick = hideEditTitleBottomSheet) {
+                            Text(
+                                text = stringResource(Res.string.cancel),
+                                color = Color.White.copy(alpha = 0.8f),
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                if (newTitle.isBlank()) {
+                                    showToast(playlistNameError, ToastGravity.Bottom)
+                                } else {
+                                    onEditPlaylistDetails(newTitle.trim(), newDescription.trim(), selectedVisibility)
+                                    hideEditTitleBottomSheet()
+                                    hideModalBottomSheet()
+                                }
+                            },
+                        ) {
+                            Text(
+                                text = "Save Changes",
+                                color = Color(0xFFF3C669),
+                            )
+                        }
                     }
                     EndOfModalBottomSheet()
                 }
@@ -3019,8 +3301,25 @@ fun PlaylistBottomSheet(
                     }
                 }
                 if (isYourYouTubePlaylist) {
-                    ActionButton(icon = SimpIcons.Edit, text = Res.string.edit_title) {
-                        showEditTitle = true
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { showEditTitle = true }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Icon(
+                            imageVector = SimpIcons.Edit,
+                            contentDescription = null,
+                            tint = Color.White,
+                        )
+                        Text(
+                            text = "Edit Playlist Details",
+                            style = typo().bodyLarge,
+                            color = Color.White,
+                        )
                     }
                     ActionButton(
                         icon =
@@ -3058,8 +3357,11 @@ fun LocalPlaylistBottomSheet(
     isBottomSheetVisible: Boolean,
     onDismiss: () -> Unit,
     title: String,
+    description: String = "",
+    visibility: String = "PRIVATE",
     ytPlaylistId: String? = null,
-    onEditTitle: (newTitle: String) -> Unit,
+    onEditTitle: (newTitle: String) -> Unit = {},
+    onEditPlaylistDetails: (newTitle: String, newDescription: String, newVisibility: String) -> Unit = { t, _, _ -> onEditTitle(t) },
     onEditThumbnail: (newThumbnailUri: String) -> Unit,
     onAddToQueue: () -> Unit,
     onSync: () -> Unit,
@@ -3111,7 +3413,11 @@ fun LocalPlaylistBottomSheet(
         )
     }
     if (showEditTitle) {
-        var newTitle by remember { mutableStateOf(title) }
+        var newTitle by remember(title) { mutableStateOf(title) }
+        var newDescription by remember(description) { mutableStateOf(description) }
+        var selectedVisibility by remember(visibility) {
+            mutableStateOf(visibility.ifBlank { "PRIVATE" }.uppercase())
+        }
         val showEditTitleSheetState =
             rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val hideEditTitleBottomSheet: () -> Unit =
@@ -3149,14 +3455,93 @@ fun LocalPlaylistBottomSheet(
                         label = { Text(text = stringResource(Res.string.title)) },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     )
-                    Spacer(modifier = Modifier.height(5.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = newDescription,
+                        onValueChange = { s -> newDescription = s },
+                        label = { Text(text = "Description") },
+                        minLines = 2,
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "SET VISIBILITY",
+                        style = typo().labelSmall,
+                        color = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val visibilityOptions =
+                        listOf(
+                            Triple("PUBLIC", "Public", "Anyone can search for and view"),
+                            Triple("UNLISTED", "Unlisted", "Anyone with the link can view"),
+                            Triple("PRIVATE", "Private", "Only you can view"),
+                        )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    ) {
+                        visibilityOptions.forEach { (code, label, subtitle) ->
+                            val isSelected = selectedVisibility == code
+                            Card(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { selectedVisibility = code },
+                                shape = RoundedCornerShape(10.dp),
+                                colors =
+                                    CardDefaults.cardColors(
+                                        containerColor =
+                                            if (isSelected) {
+                                                Color.White.copy(alpha = 0.16f)
+                                            } else {
+                                                Color.White.copy(alpha = 0.05f)
+                                            },
+                                    ),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = label,
+                                            style = typo().bodyMedium,
+                                            color = Color.White,
+                                        )
+                                        Text(
+                                            text = subtitle,
+                                            style = typo().bodySmall,
+                                            color = Color.White.copy(alpha = 0.65f),
+                                        )
+                                    }
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = SimpIcons.CheckCircle,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
                     val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
                     TextButton(
                         onClick = {
                             if (newTitle.isBlank()) {
                                 showToast(playlistNameError, ToastGravity.Bottom)
                             } else {
-                                onEditTitle(newTitle)
+                                val trimmedTitle = newTitle.trim()
+                                val trimmedDesc = newDescription.trim()
+                                if (onEditPlaylistDetails != null) {
+                                    onEditPlaylistDetails(trimmedTitle, trimmedDesc, selectedVisibility)
+                                } else {
+                                    onEditTitle(trimmedTitle)
+                                }
                                 hideEditTitleBottomSheet()
                                 hideModalBottomSheet()
                             }
@@ -3193,8 +3578,25 @@ fun LocalPlaylistBottomSheet(
                         shape = RoundedCornerShape(50),
                     ) {}
                     Spacer(modifier = Modifier.height(5.dp))
-                    ActionButton(icon = SimpIcons.Edit, text = Res.string.edit_title) {
-                        showEditTitle = true
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { showEditTitle = true }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Icon(
+                            imageVector = SimpIcons.Edit,
+                            contentDescription = null,
+                            tint = Color.White,
+                        )
+                        Text(
+                            text = "Edit Playlist Details",
+                            style = typo().bodyLarge,
+                            color = Color.White,
+                        )
                     }
                     ActionButton(icon = SimpIcons.AddPhotoAlternate, text = Res.string.edit_thumbnail) {
                         resultLauncher.launch()

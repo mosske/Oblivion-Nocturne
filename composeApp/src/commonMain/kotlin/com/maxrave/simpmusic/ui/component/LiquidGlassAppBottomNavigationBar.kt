@@ -4,14 +4,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
-import com.oblivion.nocturne.ui.icon.AutoGraph
 import com.oblivion.nocturne.ui.icon.Home
 import com.oblivion.nocturne.ui.icon.LibraryMusic
 import com.oblivion.nocturne.ui.icon.Search
 import com.oblivion.nocturne.ui.icon.Sensors
+import com.oblivion.nocturne.ui.icon.Settings
 import com.oblivion.nocturne.ui.icon.SimpIcons
-import com.oblivion.nocturne.ui.navigation.destination.home.AnalyticsDestination
 import com.oblivion.nocturne.ui.navigation.destination.home.HomeDestination
+import com.oblivion.nocturne.ui.navigation.destination.home.SettingsDestination
 import com.oblivion.nocturne.ui.navigation.destination.library.LibraryDestination
 import com.oblivion.nocturne.ui.navigation.destination.library.MixForYouDestination
 import com.oblivion.nocturne.ui.navigation.destination.search.SearchDestination
@@ -23,7 +23,10 @@ import oblivionnocturne.composeapp.generated.resources.home
 import oblivionnocturne.composeapp.generated.resources.library
 import oblivionnocturne.composeapp.generated.resources.mix
 import oblivionnocturne.composeapp.generated.resources.search
+import oblivionnocturne.composeapp.generated.resources.settings
 import kotlin.reflect.KClass
+import com.oblivion.nocturne.ui.icon.Insights
+import com.oblivion.nocturne.ui.navigation.destination.home.AnalyticsDestination
 
 @Composable
 expect fun LiquidGlassAppBottomNavigationBar(
@@ -82,22 +85,33 @@ sealed class BottomNavScreen(
         },
     )
 
-    // Only shown when local tracking is enabled.
+    // Only shown while signed in to YouTube — an anonymous session gets no mixes.
+    // Labelled "Mix", not "Mix for you": the full title is the widest label in the bar and forces
+    // every tab to be that wide. The screen itself still uses the full title.
+    data object Settings : BottomNavScreen(
+        ordinal = 5,
+        destination = SettingsDestination,
+        title = Res.string.settings,
+        icon = {
+            Icon(
+                imageVector = SimpIcons.Settings,
+                contentDescription = null,
+            )
+        },
+    )
+
     data object Analytics : BottomNavScreen(
         ordinal = 3,
         destination = AnalyticsDestination,
         title = Res.string.analytics,
         icon = {
             Icon(
-                imageVector = SimpIcons.AutoGraph,
+                imageVector = SimpIcons.Insights,
                 contentDescription = null,
             )
         },
     )
 
-    // Only shown while signed in to YouTube — an anonymous session gets no mixes.
-    // Labelled "Mix", not "Mix for you": the full title is the widest label in the bar and forces
-    // every tab to be that wide. The screen itself still uses the full title.
     data object MixForYou : BottomNavScreen(
         ordinal = 4,
         destination = MixForYouDestination,

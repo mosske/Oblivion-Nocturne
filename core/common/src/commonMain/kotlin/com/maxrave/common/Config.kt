@@ -17,7 +17,6 @@ object Config {
         setOf(
             "com.oblivion.nocturne",
             "com.oblivion.nocturne.dev",
-            "com.spotify.music",
         )
 
     const val SPOTIFY_LOG_IN_URL: String = "https://accounts.spotify.com/en/login"

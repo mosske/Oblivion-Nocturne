@@ -39,7 +39,6 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.oblivion.nocturne.extension.greyScale
-import com.oblivion.nocturne.ui.navigation.destination.home.AnalyticsDestination
 import com.oblivion.nocturne.ui.navigation.destination.home.HomeDestination
 import com.oblivion.nocturne.ui.navigation.destination.library.LibraryDestination
 import com.oblivion.nocturne.ui.navigation.destination.library.MixForYouDestination
@@ -74,8 +73,8 @@ fun AppBottomNavigationBar(
         listOfNotNull(
             BottomNavScreen.Home,
             BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
-            BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
             BottomNavScreen.Library,
+            BottomNavScreen.Settings,
             BottomNavScreen.Search,
         )
     var selectedIndex by rememberSaveable {
@@ -84,7 +83,6 @@ fun AppBottomNavigationBar(
                 is HomeDestination -> BottomNavScreen.Home.ordinal
                 is SearchDestination -> BottomNavScreen.Search.ordinal
                 is LibraryDestination -> BottomNavScreen.Library.ordinal
-                    is AnalyticsDestination -> BottomNavScreen.Analytics.ordinal
                 else -> BottomNavScreen.Home.ordinal // Default to Home if not recognized
             },
         )
@@ -93,7 +91,7 @@ fun AppBottomNavigationBar(
     // selected, or the YouTube session ends while Mix for you is. Fall back to Home in both cases so
     // nothing is left highlighted.
     LaunchedEffect(showAnalyticsTab, showMixForYouTab) {
-        if ((!showAnalyticsTab && selectedIndex == BottomNavScreen.Analytics.ordinal) ||
+        if (
             (!showMixForYouTab && selectedIndex == BottomNavScreen.MixForYou.ordinal)
         ) {
             selectedIndex = BottomNavScreen.Home.ordinal
@@ -401,8 +399,8 @@ fun AppNavigationRail(
         listOfNotNull(
             BottomNavScreen.Home,
             BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
-            BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
             BottomNavScreen.Library,
+            BottomNavScreen.Settings,
             BottomNavScreen.Search,
         )
     var selectedIndex by rememberSaveable {
@@ -411,7 +409,6 @@ fun AppNavigationRail(
                 is HomeDestination -> BottomNavScreen.Home.ordinal
                 is SearchDestination -> BottomNavScreen.Search.ordinal
                 is LibraryDestination -> BottomNavScreen.Library.ordinal
-                    is AnalyticsDestination -> BottomNavScreen.Analytics.ordinal
                 else -> BottomNavScreen.Home.ordinal // Default to Home if not recognized
             },
         )
@@ -420,7 +417,7 @@ fun AppNavigationRail(
     // selected, or the YouTube session ends while Mix for you is. Fall back to Home in both cases so
     // nothing is left highlighted.
     LaunchedEffect(showAnalyticsTab, showMixForYouTab) {
-        if ((!showAnalyticsTab && selectedIndex == BottomNavScreen.Analytics.ordinal) ||
+        if (
             (!showMixForYouTab && selectedIndex == BottomNavScreen.MixForYou.ordinal)
         ) {
             selectedIndex = BottomNavScreen.Home.ordinal
@@ -429,16 +426,7 @@ fun AppNavigationRail(
     // Transparent, not the default `surface`: the rail sits on the Desktop window (pure black/white)
     // and on the page background on tablets, and must read as part of whatever is behind it.
     NavigationRail(containerColor = Color.Transparent) {
-        Spacer(Modifier.height(16.dp))
-        Image(
-            painter = painterResource(Res.drawable.oblivion_owl),
-            contentDescription = null,
-            modifier =
-                Modifier
-                    .padding(horizontal = 16.dp)
-                    .size(48.dp),
-        )
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(8.dp))
         bottomNavScreens.forEach { screen ->
             NavigationRailItem(
                 icon = screen.icon,

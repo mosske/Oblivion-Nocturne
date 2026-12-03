@@ -35,6 +35,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -46,6 +48,20 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.foundation.Image
+import oblivionnocturne.composeapp.generated.resources.oblivion_owl
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -54,6 +70,8 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.oblivion.nocturne.common.LibraryChipType
+import com.oblivion.nocturne.domain.manager.DataStoreManager
+import org.koin.compose.koinInject
 import com.oblivion.nocturne.domain.data.entities.SongEntity
 import com.oblivion.nocturne.domain.data.model.taste.TasteProfile
 import com.oblivion.nocturne.domain.utils.LocalResource
@@ -84,6 +102,9 @@ import com.oblivion.nocturne.ui.component.selection.rememberSongSelectionState
 import com.oblivion.nocturne.ui.icon.Groups
 import com.oblivion.nocturne.ui.icon.PeopleAlt
 import com.oblivion.nocturne.ui.icon.SimpIcons
+import com.oblivion.nocturne.ui.icon.Close
+import com.oblivion.nocturne.ui.icon.Search
+import com.oblivion.nocturne.ui.icon.CheckCircle
 import com.oblivion.nocturne.ui.navigation.destination.home.ListenTogetherDestination
 import com.oblivion.nocturne.ui.navigation.destination.home.SettingsDestination
 import com.oblivion.nocturne.ui.theme.LocalLiquidGlassEnabled
@@ -175,6 +196,14 @@ fun LibraryScreen(
         viewModel.getRecentlyAdded()
     }
 
+    val dataStoreManager: DataStoreManager = koinInject()
+    val coroutineScope = rememberCoroutineScope()
+    val persistedHiddenKeys by dataStoreManager.hiddenPlaylistKeys.collectAsStateWithLifecycle(initialValue = emptySet())
+    var hiddenPlaylistKeys by rememberSaveable { mutableStateOf(setOf<String>()) }
+    LaunchedEffect(persistedHiddenKeys) {
+        hiddenPlaylistKeys = persistedHiddenKeys
+    }
+    var showHideUnhideSheet by rememberSaveable { mutableStateOf(false) }
     val chipRowState = rememberScrollState()
     val currentFilter by viewModel.currentScreen.collectAsStateWithLifecycle()
     // A chip asked for by a deep link (oblivionnocturne://library?tab=…), applied once and cleared.
@@ -202,7 +231,6 @@ fun LibraryScreen(
             }
 
             LibraryChipType.YOUR_LIBRARY -> {
-                viewModel.getCanvasSong()
                 viewModel.getRecentlyAdded()
             }
 
@@ -219,7 +247,6 @@ fun LibraryScreen(
             }
 
             LibraryChipType.FAVORITE_PODCAST -> {
-                viewModel.getFavoritePodcasts()
             }
 
             LibraryChipType.CHART -> {
@@ -336,10 +363,19 @@ fun LibraryScreen(
             }
 
             LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> {
+                val filteredYt = youTubePlaylist.data?.filterNot { item ->
+                    val key = "yt:${item.browseId}"
+                    key in hiddenPlaylistKeys
+                }
+                val visibleYtResource = if (filteredYt != null) {
+                    LocalResource.Success(filteredYt)
+                } else {
+                    youTubePlaylist
+                }
                 GridLibraryPlaylist(
                     navController,
                     innerPadding.copy(top = topAppBarHeight),
-                    youTubePlaylist,
+                    visibleYtResource,
                     emptyText = Res.string.no_YouTube_playlists,
                     onScrolling = onScrolling,
                 ) {
@@ -352,10 +388,19 @@ fun LibraryScreen(
             LibraryChipType.YOUTUBE_MIX_FOR_YOU -> Unit
 
             LibraryChipType.LOCAL_PLAYLIST -> {
+                val filteredLocal = yourLocalPlaylist.data?.filterNot { item ->
+                    val key = "local:${item.id}"
+                    key in hiddenPlaylistKeys
+                }
+                val visibleLocalResource = if (filteredLocal != null) {
+                    LocalResource.Success(filteredLocal)
+                } else {
+                    yourLocalPlaylist
+                }
                 GridLibraryPlaylist(
                     navController,
                     innerPadding.copy(top = topAppBarHeight),
-                    yourLocalPlaylist,
+                    visibleLocalResource,
                     onScrolling = onScrolling,
                     emptyText = Res.string.no_playlists_added,
                     createNewPlaylist = {
@@ -398,7 +443,6 @@ fun LibraryScreen(
                     emptyText = Res.string.no_favorite_podcasts,
                     onScrolling = onScrolling,
                 ) {
-                    viewModel.getFavoritePodcasts()
                 }
             }
 
@@ -429,6 +473,20 @@ fun LibraryScreen(
     sharingTaste?.let { profile ->
         ShareTasteSheet(profile = profile, onDismiss = { sharingTaste = null })
     }
+    if (showHideUnhideSheet) {
+        val ytEntries = youTubePlaylist.data.orEmpty().map { "yt:${it.browseId}" to it.title }
+        val localEntries = yourLocalPlaylist.data.orEmpty().map { "local:${it.id}" to it.title }
+        HideUnhidePlaylistsModal(
+            entries = localEntries + ytEntries,
+            initialHiddenKeys = hiddenPlaylistKeys,
+            onDismiss = { showHideUnhideSheet = false },
+            onDone = { updatedHidden ->
+                hiddenPlaylistKeys = updatedHidden
+                coroutineScope.launch { dataStoreManager.setHiddenPlaylistKeys(updatedHidden) }
+            },
+        )
+    }
+
     if (showAddSheet) {
         CreateLocalPlaylistSheet(
             onDismiss = { showAddSheet = false },
@@ -444,23 +502,31 @@ fun LibraryScreen(
     ) {
         TopAppBar(
             title = {
-                Text(
-                    text = stringResource(Res.string.library),
-                    style = typo().titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Image(
+                        painter = painterResource(Res.drawable.oblivion_owl),
+                        contentDescription = "Oblivion Nocturne",
+                        modifier =
+                            Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                    )
+                    Text(
+                        text = stringResource(Res.string.library),
+                        style = typo().titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
             },
             colors =
                 TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
                 ),
-            navigationIcon = {
-                AnimatedVisibility(
-                    !accountThumbnail.isNullOrEmpty(),
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                    enter = fadeIn() + expandHorizontally(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
+            actions = {
+                Box(modifier = Modifier.padding(end = 12.dp)) {
                     AsyncImage(
                         model =
                             ImageRequest
@@ -472,15 +538,10 @@ fun LibraryScreen(
                         contentDescription = null,
                         modifier =
                             Modifier
-                                .size(26.dp)
+                                .size(36.dp)
                                 .clip(CircleShape),
                     )
                 }
-            },
-            // The Library bar had no actions slot at all — added for the Listen Together entry,
-            // which the design canvas puts on Home AND Library.
-            actions = {
-                ListenTogetherIconButton { navController.navigate(ListenTogetherDestination) }
             },
         )
         AnimatedVisibility(visible = selectionState.isActive) {
@@ -503,6 +564,28 @@ fun LibraryScreen(
                 containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onBackground,
             )
+        }
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { showHideUnhideSheet = true }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = "Hide / Unhide",
+                    style = typo().labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
         Row(
             modifier =
@@ -597,3 +680,191 @@ fun LibraryScreen(
  * 48dp icon buttons) + 16 = 822dp — so this must follow if that row changes.
  */
 private val YOUR_LIBRARY_MAX_WIDTH = 842.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HideUnhidePlaylistsModal(
+    entries: List<Pair<String, String>>,
+    initialHiddenKeys: Set<String>,
+    onDismiss: () -> Unit,
+    onDone: (Set<String>) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var draftHidden by remember(entries, initialHiddenKeys) { mutableStateOf(initialHiddenKeys) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredEntries = remember(entries, searchQuery) {
+        if (searchQuery.isBlank()) entries
+        else entries.filter { (_, title) -> title.contains(searchQuery.trim(), ignoreCase = true) }
+    }
+    val totalCount = entries.size
+    val hiddenCount = entries.count { (key, _) -> key in draftHidden }
+    val visibleCount = (totalCount - hiddenCount).coerceAtLeast(0)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = "HIDE / UNHIDE PLAYLISTS",
+                        style = typo().titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Total: $totalCount · $visibleCount Visible · $hiddenCount Hidden",
+                        style = typo().bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    imageVector = SimpIcons.Close,
+                    contentDescription = "Close",
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clickable { onDismiss() },
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { draftHidden = emptySet() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text("Unhide All", style = typo().labelLarge)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { draftHidden = entries.map { it.first }.toSet() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text("Hide All", style = typo().labelLarge)
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                leadingIcon = { Icon(SimpIcons.Search, contentDescription = null) },
+                placeholder = { Text("Search playlists to toggle...") },
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(340.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(filteredEntries, key = { it.first }) { (key, title) ->
+                    val isHidden = key in draftHidden
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .clickable {
+                                draftHidden = if (isHidden) draftHidden - key else draftHidden + key
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = title,
+                            style = typo().bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    if (isHidden) {
+                                        MaterialTheme.colorScheme.errorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    },
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (isHidden) SimpIcons.Close else SimpIcons.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = if (isHidden) "Hidden" else "Visible",
+                                style = typo().labelMedium,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { onDismiss() }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Text("Cancel", style = typo().labelLarge)
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable {
+                            onDone(draftHidden)
+                            onDismiss()
+                        }
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = "Done",
+                        style = typo().labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}

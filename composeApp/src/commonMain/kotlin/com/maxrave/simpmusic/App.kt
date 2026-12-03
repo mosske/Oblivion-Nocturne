@@ -34,7 +34,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +58,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -82,7 +87,6 @@ import com.oblivion.nocturne.ui.component.LocalNowPlayingOpen
 import com.oblivion.nocturne.ui.component.LocalUserStarted
 import com.oblivion.nocturne.ui.icon.ArrowForwardIos
 import com.oblivion.nocturne.ui.icon.SimpIcons
-import com.oblivion.nocturne.ui.navigation.destination.home.AnalyticsDestination
 import com.oblivion.nocturne.ui.navigation.destination.home.HomeDestination
 import com.oblivion.nocturne.ui.navigation.destination.home.NotificationDestination
 import com.oblivion.nocturne.ui.navigation.destination.home.WrappedDestination
@@ -141,6 +145,7 @@ import oblivionnocturne.composeapp.generated.resources.update_available
 import oblivionnocturne.composeapp.generated.resources.update_message
 import oblivionnocturne.composeapp.generated.resources.yes
 import kotlin.time.ExperimentalTime
+import com.oblivion.nocturne.ui.navigation.destination.home.AnalyticsDestination
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class, ExperimentalFoundationApi::class)
 @Composable
@@ -222,6 +227,18 @@ fun App(
         if (isShowNowPlaylistScreen) userStarted = true
     }
 
+    var resumeEpoch by remember { mutableStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    resumeEpoch++
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val hazeState =
         rememberHazeState()
 
@@ -756,6 +773,7 @@ fun App(
                                             LocalNowPlayingOpen provides isShowNowPlaylistScreen,
                                             LocalUserStarted provides userStarted,
                                         ) {
+                                            key(resumeEpoch) {
                                             AppNavigationGraph(
                                                 innerPadding = innerPadding,
                                                 navController = navController,
@@ -772,6 +790,7 @@ fun App(
                                                     isScrolledToTop = it
                                                 },
                                             )
+                                            }
                                         }
                                     }
                                     if (!isDesktopShell) {

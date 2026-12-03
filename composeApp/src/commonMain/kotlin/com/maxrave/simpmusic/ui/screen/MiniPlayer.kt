@@ -52,6 +52,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,6 +68,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import com.oblivion.nocturne.ui.component.PwaWaveformProgressBar
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -99,6 +102,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.navigation.NavController
@@ -132,6 +136,8 @@ import com.oblivion.nocturne.ui.icon.OpenInFull
 import com.oblivion.nocturne.ui.icon.PictureInPictureAlt
 import com.oblivion.nocturne.ui.icon.QueueMusic
 import com.oblivion.nocturne.ui.icon.SimpIcons
+import com.oblivion.nocturne.ui.icon.SkipNext
+import com.oblivion.nocturne.ui.icon.SkipPrevious
 import com.oblivion.nocturne.ui.icon.VolumeOff
 import com.oblivion.nocturne.ui.icon.VolumeUp
 import com.oblivion.nocturne.ui.screen.player.content.toAudioQualityLabel
@@ -421,8 +427,8 @@ fun MiniPlayer(
                                     contentScale = if (isFlat) ContentScale.Crop else ContentScale.FillWidth,
                                     modifier =
                                         Modifier
-                                            .size(if (isFlat) 26.dp else 40.dp)
-                                            .clip(if (isFlat) CircleShape else RoundedCornerShape(4.dp)),
+                                            .size(if (isFlat) 30.dp else 46.dp)
+                                            .clip(if (isFlat) CircleShape else RoundedCornerShape(8.dp)),
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
@@ -511,78 +517,121 @@ fun MiniPlayer(
                             }
                         }
                     }
-                    // Flat: 40dp in the 56dp pill leaves an even 8dp ring.
-                    val controlSize = if (isFlat) 40.dp else 48.dp
+                    val controlSize = if (isFlat) 38.dp else 44.dp
                     val playColor = if (isFlat) MaterialTheme.colorScheme.onPrimary else textColor
-                    Spacer(modifier = Modifier.width(if (isFlat) 8.dp else 15.dp))
-                    // background(shape), not clip: the heart's like-burst draws outside its bounds.
-                    Box(
-                        modifier =
-                            if (isFlat) {
+                    var showMiniMenu by remember { mutableStateOf(false) }
+
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                        IconButton(
+                            onClick = { sharedViewModel.onUIEvent(UIEvent.Previous) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(
+                                imageVector = SimpIcons.SkipPrevious,
+                                contentDescription = "Previous Song",
+                                tint = textColor,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Box(
+                            modifier =
                                 Modifier
                                     .size(controlSize)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
-                            } else {
-                                Modifier
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        HeartCheckBox(checked = liked, size = 30, tint = textColor) {
-                            sharedViewModel.onUIEvent(UIEvent.ToggleLike)
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(if (isFlat) 8.dp else 15.dp))
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(controlSize)
-                                .then(if (isFlat) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape) else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Crossfade(targetState = loading, label = "") {
-                            if (it) {
-                                Box(modifier = Modifier.size(controlSize), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        color = playColor,
-                                        strokeWidth = 3.dp,
-                                    )
-                                }
-                            } else {
-                                PlayPauseButton(isPlaying = isPlaying, modifier = Modifier.size(controlSize), tint = playColor) {
-                                    sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                                    .then(if (isFlat) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape) else Modifier),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Crossfade(targetState = loading, label = "") {
+                                if (it) {
+                                    Box(modifier = Modifier.size(controlSize), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            color = playColor,
+                                            strokeWidth = 3.dp,
+                                        )
+                                    }
+                                } else {
+                                    PlayPauseButton(isPlaying = isPlaying, modifier = Modifier.size(controlSize), tint = playColor) {
+                                        sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                                    }
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        IconButton(
+                            onClick = { sharedViewModel.onUIEvent(UIEvent.Next) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(
+                                imageVector = SimpIcons.SkipNext,
+                                contentDescription = "Next Song",
+                                tint = textColor,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Box {
+                            IconButton(
+                                onClick = { showMiniMenu = true },
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Text(
+                                    text = "⋮",
+                                    color = textColor,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showMiniMenu,
+                                onDismissRequest = { showMiniMenu = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (liked) "Remove from Favorites" else "Add to Favorites") },
+                                    onClick = {
+                                        showMiniMenu = false
+                                        sharedViewModel.onUIEvent(UIEvent.ToggleLike)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Open Now Playing") },
+                                    onClick = {
+                                        showMiniMenu = false
+                                        onClick()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Close Mini Player") },
+                                    onClick = {
+                                        showMiniMenu = false
+                                        onClose()
+                                    },
+                                )
+                            }
+                        }
                     }
-
-                    Spacer(modifier = Modifier.width(if (isFlat) 8.dp else 15.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                 }
                 // The flat card shows progress as the ring around its artwork instead.
                 if (!isFlat) {
                     Box(
                         modifier =
                             Modifier
-                                .wrapContentSize(Alignment.Center)
-                                .padding(
-                                    horizontal = 10.dp,
-                                ).align(Alignment.BottomCenter),
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                                .align(Alignment.BottomCenter),
                     ) {
                         LeftToRight {
-                            LinearProgressIndicator(
-                                progress = { animatedProgress },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(1.dp)
-                                        .background(
-                                            color = Color.Transparent,
-                                            shape = RoundedCornerShape(4.dp),
-                                        ),
-                                color = textColor,
-                                trackColor = Color.Transparent,
-                                strokeCap = StrokeCap.Round,
-                                drawStopIndicator = {},
+                            PwaWaveformProgressBar(
+                                progress = animatedProgress,
+                                durationMs = timelineState.total,
+                                isPlaying = isPlaying,
+                                trackSeed = songEntity?.videoId ?: songEntity?.title.orEmpty(),
+                                barCount = 36,
+                                barHeight = 16.dp,
+                                showTimestamps = false,
+                                onSeekFraction = { fraction ->
+                                    sharedViewModel.onUIEvent(UIEvent.UpdateProgress(fraction * 100f))
+                                },
                             )
                         }
                     }

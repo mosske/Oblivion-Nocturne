@@ -20,6 +20,7 @@ import com.oblivion.nocturne.domain.repository.LocalPlaylistRepository
 import com.oblivion.nocturne.domain.repository.PlaylistRepository
 import com.oblivion.nocturne.domain.repository.SongRepository
 import com.oblivion.nocturne.domain.utils.Resource
+import com.oblivion.nocturne.domain.utils.LocalResource
 import com.oblivion.nocturne.domain.utils.collectLatestResource
 import com.oblivion.nocturne.domain.utils.isRadioPlaylistId
 import com.oblivion.nocturne.domain.utils.toListVideoId
@@ -180,7 +181,10 @@ class PlaylistViewModel(
         checkDownloadedPlaylist = null
     }
 
+    private var currentPlaylistId: String = ""
+
     fun getData(id: String) {
+        currentPlaylistId = id
         resetData()
         viewModelScope.launch {
             // Check radio
@@ -211,6 +215,7 @@ class PlaylistViewModel(
                                                 description = data.first.description,
                                                 trackCount = data.first.trackCount,
                                                 year = data.first.year,
+                                                privacy = data.first.privacy,
                                             ),
                                     )
                                 _tracks.value = data.first.tracks
@@ -272,6 +277,9 @@ class PlaylistViewModel(
         playlistId: String,
         continuation: String?,
     ) {
+        if (_tracksListState.value == ListState.PAGINATING || _tracksListState.value == ListState.PAGINATION_EXHAUST) {
+            return
+        }
         viewModelScope.launch {
             if (continuation.isNullOrEmpty()) {
                 _tracksListState.value = ListState.PAGINATION_EXHAUST
@@ -297,10 +305,10 @@ class PlaylistViewModel(
                                     log("Insert song: $it")
                                 }
                         }
-                        _tracks.update {
-                            val newList = it.toMutableList()
-                            newList.addAll(res.first ?: emptyList())
-                            newList
+                        _tracks.update { currentList ->
+                            val existingIds = currentList.mapTo(hashSetOf()) { it.videoId }
+                            val incomingUnique = (res.first ?: emptyList()).filter { existingIds.add(it.videoId) }
+                            currentList + incomingUnique
                         }
                         if (res.second.isNullOrEmpty()) {
                             _continuation.value = null
@@ -653,20 +661,78 @@ class PlaylistViewModel(
         }
     }
 
+    fun removeTrack(track: Track) {
+        _tracks.update { current ->
+            val idx = current.indexOfFirst { it.videoId == track.videoId && it.title == track.title }
+                .takeIf { it >= 0 } ?: current.indexOf(track)
+            if (idx >= 0) {
+                current.toMutableList().apply { removeAt(idx) }
+            } else {
+                current
+            }
+        }
+        val playlistId = currentPlaylistId
+        if (playlistId.isBlank() || track.videoId.isBlank()) return
+        viewModelScope.launch {
+            val allLocal = localPlaylistRepository.getAllLocalPlaylists().firstOrNull().orEmpty()
+            val normalizedTarget = playlistId.removePrefix("VL")
+            val matchedLocal = allLocal.firstOrNull { lp ->
+                lp.id.toString() == playlistId ||
+                    lp.youtubePlaylistId?.removePrefix("VL") == normalizedTarget
+            }
+            if (matchedLocal != null) {
+                localPlaylistRepository
+                    .removeTrackFromLocalPlaylist(
+                        id = matchedLocal.id,
+                        song = track.toSongEntity(),
+                        successMessage = "Successfully removed",
+                        updatedYtMessage = "Successfully removed",
+                        errorMessage = getString(Res.string.error),
+                    ).collect { res ->
+                        when (res) {
+                            is LocalResource.Success -> makeToast("Successfully removed")
+                            is LocalResource.Error -> makeToast(res.message ?: getString(Res.string.error))
+                            is LocalResource.Loading -> Unit
+                        }
+                    }
+            } else {
+                makeToast("Successfully removed")
+            }
+        }
+    }
+
     fun updatePlaylistTitle(
         title: String,
         id: String,
     ) {
+        val currentPrivacy = (_uiState.value as? Success)?.data?.privacy?.ifBlank { "PRIVATE" } ?: "PRIVATE"
+        val currentDesc = (_uiState.value as? Success)?.data?.description.orEmpty()
+        updatePlaylistDetails(
+            id = id,
+            title = title,
+            description = currentDesc,
+            visibility = currentPrivacy,
+        )
+    }
+
+    fun updatePlaylistDetails(
+        id: String,
+        title: String,
+        description: String = "",
+        visibility: String = "PRIVATE",
+    ) {
         viewModelScope.launch {
             playlistRepository
-                .updateYourYouTubePlaylistTitle(
-                    id,
-                    title,
+                .updateYourYouTubePlaylistDetails(
+                    playlistId = id,
+                    newTitle = title,
+                    newDescription = description,
+                    newVisibility = visibility,
                 ).collect {
                     when (it) {
                         is Resource.Success -> {
                             getData(id)
-                            makeToast(it.data ?: getString(Res.string.synced))
+                            makeToast(it.data ?: "Save successful")
                         }
 
                         is Resource.Error -> {

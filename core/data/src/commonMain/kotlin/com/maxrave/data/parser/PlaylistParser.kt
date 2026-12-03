@@ -19,6 +19,33 @@ import com.oblivion.nocturne.kotlinytmusicscraper.pages.PodcastItem
 import com.oblivion.nocturne.logger.Logger
 import kotlinx.datetime.LocalDateTime
 
+private fun detectPrivacyFromText(text: String?): String? {
+    val t = text?.trim().orEmpty()
+    if (t.isEmpty()) return null
+    return when {
+        t.equals("UNLISTED", ignoreCase = true) || t.contains("UNLISTED", ignoreCase = true) -> "UNLISTED"
+        t.equals("PUBLIC", ignoreCase = true) || t.contains("PUBLIC", ignoreCase = true) -> "PUBLIC"
+        t.equals("PRIVATE", ignoreCase = true) || t.contains("PRIVATE", ignoreCase = true) -> "PRIVATE"
+        else -> null
+    }
+}
+
+private fun detectPlaylistPrivacyFromRuns(
+    vararg runLists: List<Any>?,
+    extraText: String? = null,
+    fallback: String,
+): String {
+    detectPrivacyFromText(extraText)?.let { return it }
+    val texts = runLists.flatMap { runs ->
+        runs.orEmpty().mapNotNull { item ->
+            val raw = item.toString()
+            val match = Regex("text=([^,)]+)").find(raw)
+            (match?.groupValues?.getOrNull(1) ?: raw).trim().takeIf { it.isNotEmpty() }
+        }
+    }
+    return texts.firstNotNullOfOrNull { detectPrivacyFromText(it) } ?: fallback
+}
+
 internal fun parsePlaylistData(
     header: Any?,
     listContent: List<MusicShelfRenderer.Content>,
@@ -30,6 +57,7 @@ internal fun parsePlaylistData(
         val listAuthor: ArrayList<Author> = arrayListOf()
         var duration = ""
         var description = ""
+        var detectedPrivacy = "PRIVATE"
         val listThumbnails: ArrayList<Thumbnail> = arrayListOf()
         var year = now().year.toString()
         var trackCount = 0
@@ -151,6 +179,14 @@ internal fun parsePlaylistData(
                     ?.thumbnails
                     ?.toListThumbnail()
                     ?.let { listThumbnails.addAll(it) }
+                detectedPrivacy = detectPlaylistPrivacyFromRuns(
+                    header.header.musicDetailHeaderRenderer?.subtitle?.runs,
+                    header.header.musicDetailHeaderRenderer?.secondSubtitle?.runs,
+                    header.header.musicResponsiveHeaderRenderer?.subtitle?.runs,
+                    header.header.musicResponsiveHeaderRenderer?.secondSubtitle?.runs,
+                    extraText = header.toString(),
+                    fallback = detectedPrivacy,
+                )
             }
 
             is SectionListRenderer.Content.MusicResponsiveHeaderRenderer? -> {
@@ -346,7 +382,7 @@ internal fun parsePlaylistData(
             duration = duration,
             durationSeconds = 0,
             id = playlistId,
-            privacy = "PUBLIC",
+            privacy = detectedPrivacy,
             thumbnails = listThumbnails,
             title = title,
             trackCount = if (trackCount == 0) listContent.size else trackCount,

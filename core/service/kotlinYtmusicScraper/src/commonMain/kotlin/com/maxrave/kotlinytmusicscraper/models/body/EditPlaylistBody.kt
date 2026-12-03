@@ -20,6 +20,8 @@ data class EditPlaylistBody(
         // Set only by ACTION_SET_CUSTOM_THUMBNAIL; the blob comes from the two-step upload in
         // Ytmusic.uploadPlaylistCustomThumbnail.
         val addedCustomThumbnail: AddedCustomThumbnail? = null,
+        val playlistDescription: String? = null,
+        val playlistPrivacy: String? = null,
     )
 
     /**

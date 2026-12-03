@@ -467,6 +467,16 @@ internal class LocalDataSource(
         syncRecorder.playlistMeta(id)
     }
 
+    suspend fun updateLocalPlaylistDetails(
+        title: String,
+        description: String,
+        visibility: String,
+        id: Long,
+    ) {
+        databaseDao.updateLocalPlaylistDetails(title, description, visibility, id)
+        syncRecorder.playlistMeta(id)
+    }
+
     suspend fun updateLocalPlaylistThumbnail(
         thumbnail: String,
         id: Long,

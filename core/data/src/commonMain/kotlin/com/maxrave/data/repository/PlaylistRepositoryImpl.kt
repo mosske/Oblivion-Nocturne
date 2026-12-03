@@ -749,7 +749,27 @@ internal class PlaylistRepositoryImpl(
             youTube
                 .editPlaylist(playlistId, newTitle)
                 .onSuccess {
-                    emit(Resource.Success(it.toString()))
+                    emit(Resource.Success("Save successful"))
+                }.onFailure {
+                    emit(Resource.Error<String>(it.message ?: "Unknown error"))
+                }
+        }.flowOn(Dispatchers.IO)
+
+    override fun updateYourYouTubePlaylistDetails(
+        playlistId: String,
+        newTitle: String,
+        newDescription: String,
+        newVisibility: String,
+    ): Flow<Resource<String>> =
+        flow {
+            youTube
+                .editPlaylist(
+                    playlistId = playlistId,
+                    title = newTitle,
+                    description = newDescription,
+                    privacy = newVisibility,
+                ).onSuccess {
+                    emit(Resource.Success("Save successful"))
                 }.onFailure {
                     emit(Resource.Error<String>(it.message ?: "Unknown error"))
                 }

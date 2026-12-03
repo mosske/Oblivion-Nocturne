@@ -2116,8 +2116,10 @@ class YouTube {
     suspend fun editPlaylist(
         playlistId: String,
         title: String,
+        description: String? = null,
+        privacy: String? = null,
     ) = runCatching {
-        ytMusic.editYouTubePlaylist(playlistId, title).status.value
+        ytMusic.editYouTubePlaylist(playlistId, title, description, privacy).status.value
     }
 
     /**

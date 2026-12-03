@@ -235,8 +235,8 @@ class NowPlayingBottomSheetViewModel(
                                     makeToast(getString(Res.string.error_occurred))
                                     return@launch
                                 },
-                            successMessage = getString(Res.string.delete_song_from_playlist),
-                            updatedYtMessage = getString(Res.string.removed_from_YouTube_playlist),
+                            successMessage = "Remove success",
+                            updatedYtMessage = "Remove success",
                             errorMessage = getString(Res.string.error_occurred),
                         ).collectResource(
                             onSuccess = {
@@ -316,12 +316,12 @@ class NowPlayingBottomSheetViewModel(
                             .addTrackToLocalPlaylist(
                                 id = ev.playlistId,
                                 song = songEntity,
-                                successMessage = getString(Res.string.added_to_playlist),
-                                updatedYtMessage = getString(Res.string.added_to_youtube_playlist),
+                                successMessage = "Added Successfully",
+                                updatedYtMessage = "Added Successfully",
                                 errorMessage = getString(Res.string.error),
                             ).collectLatestResource(
                                 onSuccess = {
-                                    makeToast(it ?: getString(Res.string.added_to_playlist))
+                                    makeToast(it ?: "Added Successfully")
                                 },
                                 onError = {
                                     makeToast(it)

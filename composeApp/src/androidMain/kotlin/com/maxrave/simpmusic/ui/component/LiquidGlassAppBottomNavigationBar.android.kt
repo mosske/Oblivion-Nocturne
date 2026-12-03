@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.unit.Constraints
+import com.oblivion.nocturne.ui.navigation.destination.home.AnalyticsDestination
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -48,7 +49,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.oblivion.nocturne.domain.data.player.GenericMediaItem
 import com.oblivion.nocturne.logger.Logger
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
-import com.oblivion.nocturne.ui.navigation.destination.home.AnalyticsDestination
 import com.oblivion.nocturne.ui.navigation.destination.home.HomeDestination
 import com.oblivion.nocturne.ui.navigation.destination.library.LibraryDestination
 import com.oblivion.nocturne.ui.navigation.destination.library.MixForYouDestination
@@ -110,8 +110,8 @@ actual fun LiquidGlassAppBottomNavigationBar(
         listOfNotNull(
             BottomNavScreen.Home,
             BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
-            BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
             BottomNavScreen.Library,
+            BottomNavScreen.Settings,
             BottomNavScreen.Search,
         )
     // Tabs shown in the sliding bar (Apple Music style); Search lives in its own FAB.
@@ -119,8 +119,8 @@ actual fun LiquidGlassAppBottomNavigationBar(
         listOfNotNull(
             BottomNavScreen.Home,
             BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
-            BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
             BottomNavScreen.Library,
+            BottomNavScreen.Settings,
         )
     var selectedIndex by rememberSaveable {
         mutableIntStateOf(
@@ -138,7 +138,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
     // selected, or the YouTube session ends while Mix for you is. Fall back to Home in both cases so
     // nothing is left highlighted.
     LaunchedEffect(showAnalyticsTab, showMixForYouTab) {
-        if ((!showAnalyticsTab && selectedIndex == BottomNavScreen.Analytics.ordinal) ||
+        if (
             (!showMixForYouTab && selectedIndex == BottomNavScreen.MixForYou.ordinal)
         ) {
             selectedIndex = BottomNavScreen.Home.ordinal
@@ -173,9 +173,6 @@ actual fun LiquidGlassAppBottomNavigationBar(
 
     LaunchedEffect(isScrolledToTop) {
         Logger.d(TAG, "isScrolledToTop: $isScrolledToTop")
-        if (!isInSearchDestination) {
-            isExpanded = isScrolledToTop
-        }
     }
 
     fun selectTab(index: Int) {

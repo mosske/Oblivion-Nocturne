@@ -479,13 +479,20 @@ fun PlaylistScreen(
                                                         }
                                                         Spacer(modifier = Modifier.height(2.dp))
                                                         Text(
-                                                            text = "${
-                                                                if (data.isRadio) {
-                                                                    stringResource(Res.string.radio)
-                                                                } else {
-                                                                    stringResource(Res.string.playlist)
-                                                                }
-                                                            } • ${data.year}",
+                                                            text = buildString {
+                                                                append(
+                                                                    if (data.isRadio) {
+                                                                        stringResource(Res.string.radio)
+                                                                    } else {
+                                                                        stringResource(Res.string.playlist)
+                                                                    },
+                                                                )
+                                                                val visibilityLabel = data.privacy.ifBlank { "PRIVATE" }
+                                                                    .lowercase()
+                                                                    .replaceFirstChar { it.uppercase() }
+                                                                append(" • ")
+                                                                append(visibilityLabel)
+                                                            },
                                                             style = typo().bodyMedium,
                                                             color = Color(0xC4FFFFFF),
                                                             textAlign = TextAlign.Center,
@@ -631,13 +638,20 @@ fun PlaylistScreen(
                                                             )
                                                             Spacer(modifier = Modifier.height(6.dp))
                                                             Text(
-                                                                text = "${
+                                                                text = buildString {
+                                                                append(
                                                                     if (data.isRadio) {
                                                                         stringResource(Res.string.radio)
                                                                     } else {
                                                                         stringResource(Res.string.playlist)
-                                                                    }
-                                                                } • ${data.year}",
+                                                                    },
+                                                                )
+                                                                val visibilityLabel = data.privacy.ifBlank { "PRIVATE" }
+                                                                    .lowercase()
+                                                                    .replaceFirstChar { it.uppercase() }
+                                                                append(" • ")
+                                                                append(visibilityLabel)
+                                                            },
                                                                 style = typo().labelMedium,
                                                                 color = Color(0xC4FFFFFF),
                                                             )
@@ -1294,6 +1308,11 @@ fun PlaylistScreen(
                         },
                         navController = navController,
                         song = track,
+                        onDelete = {
+                            currentItem?.let { item ->
+                                viewModel.removeTrack(item)
+                            }
+                        },
                     )
                 }
                 if (playlistBottomSheetShow) {
@@ -1309,6 +1328,8 @@ fun PlaylistScreen(
                         onDismiss = { playlistBottomSheetShow = false },
                         playlistId = data.id,
                         playlistName = data.title,
+                        playlistDescription = data.description.orEmpty(),
+                        playlistVisibility = data.privacy.ifBlank { "PRIVATE" },
                         isYourYouTubePlaylist = isYourYouTubePlaylist && !data.isRadio,
                         onSaveToLocal = {
                             viewModel.getFullTracks { track ->
@@ -1317,6 +1338,9 @@ fun PlaylistScreen(
                         },
                         onEditTitle = { newTitle ->
                             viewModel.updatePlaylistTitle(newTitle, data.id)
+                        },
+                        onEditPlaylistDetails = { newTitle, newDescription, newVisibility ->
+                            viewModel.updatePlaylistDetails(data.id, newTitle, newDescription, newVisibility)
                         },
                         onAddToQueue = if (data.isRadio) null else addToQueue,
                     )

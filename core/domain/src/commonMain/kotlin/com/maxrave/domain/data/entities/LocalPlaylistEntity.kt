@@ -18,6 +18,10 @@ data class LocalPlaylistEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val title: String,
+    @ColumnInfo(name = "description", defaultValue = "")
+    val description: String = "",
+    @ColumnInfo(name = "visibility", defaultValue = "PRIVATE")
+    val visibility: String = "PRIVATE",
     val thumbnail: String? = null,
     val inLibrary: LocalDateTime = now(),
     val downloadedAt: LocalDateTime? = now(),

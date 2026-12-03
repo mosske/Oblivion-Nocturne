@@ -157,6 +157,7 @@ import com.oblivion.nocturne.ui.icon.MoreVert
 import com.oblivion.nocturne.ui.icon.Pause
 import com.oblivion.nocturne.ui.icon.PlayArrow
 import com.oblivion.nocturne.ui.icon.Shuffle
+import com.oblivion.nocturne.ui.icon.DragHandle
 import com.oblivion.nocturne.ui.icon.SimpIcons
 import com.oblivion.nocturne.ui.icon.Sort
 import com.oblivion.nocturne.ui.icon.TipsAndUpdates
@@ -579,6 +580,13 @@ fun LocalPlaylistScreen(
                                             maxLines = 2,
                                             textAlign = TextAlign.Center,
                                         )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = uiState.visibility.lowercase().replaceFirstChar { it.uppercase() },
+                                            style = typo().labelMedium,
+                                            color = Color.White.copy(alpha = 0.85f),
+                                            textAlign = TextAlign.Center,
+                                        )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = stringResource(Res.string.your_playlist),
@@ -935,6 +943,36 @@ fun LocalPlaylistScreen(
                                                                 }
                                                             }
                                                         }
+                                                    }
+                                                }
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .height(40.dp)
+                                                            .clip(CircleShape)
+                                                            .background(
+                                                                if (changingOrder) Color(0xFFF3C669).copy(alpha = 0.25f)
+                                                                else Color.White.copy(alpha = 0.12f),
+                                                            )
+                                                            .clickable { changingOrder = !changingOrder }
+                                                            .padding(horizontal = 14.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = SimpIcons.DragHandle,
+                                                            contentDescription = "Reorder Songs",
+                                                            tint = if (changingOrder) Color(0xFFF3C669) else Color.White,
+                                                            modifier = Modifier.size(18.dp),
+                                                        )
+                                                        Text(
+                                                            text = if (changingOrder) "Done" else "Reorder Songs",
+                                                            style = typo().labelLarge,
+                                                            color = if (changingOrder) Color(0xFFF3C669) else Color.White,
+                                                        )
                                                     }
                                                 }
                                             }
@@ -1514,10 +1552,16 @@ fun LocalPlaylistScreen(
             isBottomSheetVisible = playlistBottomSheetShow,
             onDismiss = { playlistBottomSheetShow = false },
             title = uiState.title,
+            description = uiState.description,
+            visibility = uiState.visibility,
             ytPlaylistId = uiState.ytPlaylistId,
             onEditTitle =
                 { newTitle ->
                     viewModel.updatePlaylistTitle(newTitle, uiState.id)
+                },
+            onEditPlaylistDetails =
+                { newTitle, newDescription, newVisibility ->
+                    viewModel.updatePlaylistDetails(uiState.id, newTitle, newDescription, newVisibility)
                 },
             onEditThumbnail =
                 { thumbUri ->

@@ -37,7 +37,6 @@ val mediaDir = File(rootDir, "core/media")
 rootProject.name = "OblivionNocturne"
 include(
     ":androidApp",
-    ":vivoAndroidApp",
     ":composeApp",
     ":desktopApp",
     ":common",

@@ -1,6 +1,7 @@
 package com.oblivion.nocturne.ui.screen.home
 import kotlin.time.Instant
 
+import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -178,6 +179,7 @@ import com.oblivion.nocturne.ui.icon.Person
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 import oblivionnocturne.composeapp.generated.resources.Res
+import oblivionnocturne.composeapp.generated.resources.analytics
 import oblivionnocturne.composeapp.generated.resources.oblivion_owl
 import oblivionnocturne.composeapp.generated.resources.third_party_libraries
 import oblivionnocturne.composeapp.generated.resources.upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in
@@ -451,6 +453,7 @@ import oblivionnocturne.composeapp.generated.resources.balance_media_loudness
 import oblivionnocturne.composeapp.generated.resources.better_lyrics
 import oblivionnocturne.composeapp.generated.resources.blog_notification_description
 import oblivionnocturne.composeapp.generated.resources.blog_notification_title
+import com.oblivion.nocturne.ui.navigation.destination.home.AnalyticsDestination
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingScreen(
@@ -1293,6 +1296,11 @@ fun SettingScreen(
                     title = stringResource(Res.string.keep_your_youtube_playlist_offline),
                     subtitle = stringResource(Res.string.keep_your_youtube_playlist_offline_description),
                     switch = (keepYoutubePlaylistOffline to { viewModel.setKeepYouTubePlaylistOffline(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.analytics),
+                    subtitle = "View Analytics",
+                    onClick = { navController.navigate(AnalyticsDestination) },
                 )
                 /*
                 SettingItem(
@@ -3453,22 +3461,33 @@ private fun SettingTopBar(
 ) {
     TopAppBar(
         title = {
-            Text(
-                text = stringResource(Res.string.settings),
-                style = typo().titleMedium,
-            )
-        },
-        navigationIcon = {
-            Box(Modifier.padding(horizontal = 5.dp)) {
-                RippleIconButton(
-                    SimpIcons.ArrowBackIosNew,
-                    Modifier.size(32.dp),
-                    true,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    onBack()
-                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Image(
+                    painter = painterResource(Res.drawable.oblivion_owl),
+                    contentDescription = "Oblivion Nocturne",
+                    modifier =
+                        Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(8.dp)),
+                )
+                Text(
+                    text = stringResource(Res.string.settings),
+                    style = typo().titleMedium,
+                )
             }
+        },
+        actions = {
+            Box(
+                modifier =
+                    Modifier
+                        .padding(end = 12.dp)
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            )
         },
         windowInsets = windowInsets,
         modifier = modifier,

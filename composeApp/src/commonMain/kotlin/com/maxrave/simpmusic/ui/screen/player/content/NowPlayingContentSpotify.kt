@@ -71,6 +71,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import com.oblivion.nocturne.ui.component.PwaWaveformProgressBar
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -2028,74 +2029,24 @@ internal fun ColumnScope.SpotifyPlaybackControls(
                 }
             }
         }
-        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-            Slider(
-                // material3 1.5.0-alpha25 keeps a
-                // binary-compatibility overload of Slider that
-                // accepts valueRange and then forwards without
-                // it, so the slider silently runs on the
-                // default 0f..1f and anything larger is clamped
-                // to a full track. Hand it a fraction instead;
-                // sliderValue stays on the 0..100 scale that
-                // UIEvent.UpdateProgress and the time labels
-                // are built around.
-                value = state.sliderValue / 100f,
-                onValueChangeFinished = {
-                    actions.onSliderChangeFinished()
-                },
-                onValueChange = {
-                    actions.onSliderChange(it * 100f)
-                },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 3.dp)
-                        .align(
-                            Alignment.TopCenter,
-                        ),
-                track = { sliderState ->
-                    SliderDefaults.Track(
-                        modifier =
-                            Modifier
-                                .height(5.dp),
-                        enabled = true,
-                        sliderState = sliderState,
-                        colors =
-                            SliderDefaults.colors().copy(
-                                thumbColor = state.sliderTrackColor,
-                                activeTrackColor = state.sliderTrackColor,
-                                inactiveTrackColor = Color.Transparent,
-                            ),
-                        thumbTrackGapSize = 0.dp,
-                        drawTick = { _, _ -> },
-                        drawStopIndicator = null,
-                    )
-                },
-                thumb = {
-                    SliderDefaults.Thumb(
-                        modifier =
-                            Modifier
-                                .height(18.dp)
-                                .width(8.dp)
-                                .padding(
-                                    vertical = 4.dp,
-                                ),
-                        thumbSize = DpSize(8.dp, 8.dp),
-                        interactionSource =
-                            remember {
-                                MutableInteractionSource()
-                            },
-                        colors =
-                            SliderDefaults.colors().copy(
-                                thumbColor = state.sliderTrackColor,
-                                activeTrackColor = state.sliderTrackColor,
-                                inactiveTrackColor = Color.Transparent,
-                            ),
-                        enabled = true,
-                    )
-                },
-            )
-        }
+        PwaWaveformProgressBar(
+            progress = state.sliderValue / 100f,
+            durationMs = state.timelineState.total,
+            isPlaying = state.controllerState.isPlaying,
+            trackSeed = state.videoId.orEmpty(),
+            barCount = 52,
+            barHeight = 28.dp,
+            showTimestamps = true,
+            timestampColor = state.secondaryTextColor().takeIf { it != Color.Unspecified } ?: Color(0xFFDAD5C8),
+            onSeekFraction = { fraction ->
+                actions.onSliderChange(fraction * 100f)
+                actions.onSliderChangeFinished()
+            },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+        )
     }
     // Time Layout
     Row(
@@ -2103,13 +2054,6 @@ internal fun ColumnScope.SpotifyPlaybackControls(
             .fillMaxWidth()
             .padding(horizontal = 20.dp),
     ) {
-        Text(
-            text = state.timelineState.elapsedLabel(state.sliderValue / 100f),
-            style = typo().bodyMedium,
-            color = state.secondaryTextColor(),
-            modifier = Modifier.weight(1f),
-            textAlign = TextAlign.Left,
-        )
         // Sweep head for the "Crossfading" shimmer, 0..1. Runs
         // unconditionally: behind the crossfade check it would
         // restart from zero each time the label appears (same

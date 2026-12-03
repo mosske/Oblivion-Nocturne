@@ -231,10 +231,51 @@ internal class LocalPlaylistRepositoryImpl(
                     youTube
                         .editPlaylist(ytId, newTitle)
                         .onSuccess {
+                            emit(LocalResource.Success("Save successful"))
+                        }.onFailure {
+                            emit(LocalResource.Error<String>(it.message ?: errorMessage))
+                        }
+                }
+            }.onFailure {
+                emit(LocalResource.Error<String>(it.message ?: errorMessage))
+            }
+        }.flowOn(Dispatchers.IO)
+
+    override fun updatePlaylistDetailsLocalPlaylist(
+        id: Long,
+        newTitle: String,
+        newDescription: String,
+        newVisibility: String,
+        updatedMessage: String,
+        updatedYtMessage: String,
+        errorMessage: String,
+    ): Flow<LocalResource<String>> =
+        flow {
+            emit(LocalResource.Loading<String>())
+            runCatching {
+                localDataSource.updateLocalPlaylistDetails(
+                    title = newTitle,
+                    description = newDescription,
+                    visibility = newVisibility,
+                    id = id,
+                )
+            }.onSuccess {
+                val localPlaylist = localDataSource.getLocalPlaylist(id)
+                val ytId = localPlaylist?.youtubePlaylistId
+                if (ytId != null) {
+                    youTube
+                        .editPlaylist(
+                            playlistId = ytId,
+                            title = newTitle,
+                            description = newDescription,
+                            privacy = newVisibility,
+                        ).onSuccess {
                             emit(LocalResource.Success(updatedYtMessage))
                         }.onFailure {
                             emit(LocalResource.Error<String>(it.message ?: errorMessage))
                         }
+                } else {
+                    emit(LocalResource.Success(updatedMessage))
                 }
             }.onFailure {
                 emit(LocalResource.Error<String>(it.message ?: errorMessage))
@@ -285,6 +326,7 @@ internal class LocalPlaylistRepositoryImpl(
             val localPlaylistEntity =
                 LocalPlaylistEntity(
                     title = playlist.title,
+                    description = playlist.description.orEmpty(),
                     thumbnail = playlist.thumbnail,
                     youtubePlaylistId = playlist.id,
                     tracks = tracks.toListVideoId(),
@@ -590,8 +632,6 @@ internal class LocalPlaylistRepositoryImpl(
                 )
             }
             // Emit success message
-            emit(LocalResource.Success(successMessage))
-
             // Add to YouTube playlist
             val ytId = localPlaylist.youtubePlaylistId
             if (ytId != null) {
@@ -616,6 +656,8 @@ internal class LocalPlaylistRepositoryImpl(
                     }.onFailure {
                         emit(LocalResource.Error<String>("$errorMessage: ${it.message}"))
                     }
+            } else {
+                emit(LocalResource.Success(successMessage))
             }
         }.flowOn(Dispatchers.IO)
 
@@ -633,7 +675,6 @@ internal class LocalPlaylistRepositoryImpl(
             nextTracks.remove(song.videoId)
             localDataSource.updateLocalPlaylistTracks(nextTracks, id)
             localDataSource.deletePairSongLocalPlaylist(id, song.videoId)
-            emit(LocalResource.Success(successMessage))
             val ytPlaylistId = localPlaylist.youtubePlaylistId
             if (ytPlaylistId != null) {
                 val entry = findSetVideoId(song.videoId, ytPlaylistId)
@@ -649,13 +690,15 @@ internal class LocalPlaylistRepositoryImpl(
                             if (entry.youtubePlaylistId.isNotEmpty()) {
                                 localDataSource.deleteSetVideoId(entry.videoId, entry.youtubePlaylistId)
                             }
-                            emit(LocalResource.Success(successMessage))
+                            emit(LocalResource.Success(updatedYtMessage))
                         }.onFailure {
                             emit(LocalResource.Error<String>("$errorMessage: ${it.message}"))
                         }
                 } else {
                     emit(LocalResource.Error<String>("$errorMessage: SetVideoId is null"))
                 }
+            } else {
+                emit(LocalResource.Success(successMessage))
             }
         }.flowOn(Dispatchers.IO)
 
@@ -856,7 +899,7 @@ internal class LocalPlaylistRepositoryImpl(
                                 ),
                             )
                         }
-                        emit(LocalResource.Success(it.status))
+                        emit(LocalResource.Success("Added to playlist"))
                     } else {
                         emit(LocalResource.Error("FAILED"))
                     }

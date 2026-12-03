@@ -551,19 +551,42 @@ class Ytmusic {
     suspend fun editYouTubePlaylist(
         playlistId: String,
         title: String? = null,
+        description: String? = null,
+        privacy: String? = null,
     ) = httpClient.post("browse/edit_playlist") {
         ytClient(WEB_REMIX, setLogin = true)
+        val actionList =
+            buildList {
+                if (title != null) {
+                    add(
+                        EditPlaylistBody.Action(
+                            action = "ACTION_SET_PLAYLIST_NAME",
+                            playlistName = title,
+                        ),
+                    )
+                }
+                if (description != null) {
+                    add(
+                        EditPlaylistBody.Action(
+                            action = "ACTION_SET_PLAYLIST_DESCRIPTION",
+                            playlistDescription = description,
+                        ),
+                    )
+                }
+                if (!privacy.isNullOrBlank()) {
+                    add(
+                        EditPlaylistBody.Action(
+                            action = "ACTION_SET_PLAYLIST_PRIVACY",
+                            playlistPrivacy = privacy.uppercase(),
+                        ),
+                    )
+                }
+            }
         setBody(
             EditPlaylistBody(
                 context = WEB_REMIX.toContext(locale, visitorData),
                 playlistId = playlistId.removePrefix("VL"),
-                actions =
-                    listOf(
-                        EditPlaylistBody.Action(
-                            action = "ACTION_SET_PLAYLIST_NAME",
-                            playlistName = title ?: "",
-                        ),
-                    ),
+                actions = actionList,
             ),
         )
     }

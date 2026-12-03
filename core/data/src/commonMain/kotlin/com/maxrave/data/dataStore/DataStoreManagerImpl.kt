@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.oblivion.nocturne.common.SELECTED_LANGUAGE
 import com.oblivion.nocturne.common.SUPPORTED_LANGUAGE
 import com.oblivion.nocturne.common.SponsorBlockType
@@ -2033,6 +2034,16 @@ internal class DataStoreManagerImpl(
         val AUTO_BACKUP_FREQUENCY = stringPreferencesKey("auto_backup_frequency")
         val AUTO_BACKUP_MAX_FILES = intPreferencesKey("auto_backup_max_files")
         val AUTO_BACKUP_LAST_TIME = longPreferencesKey("auto_backup_last_time")
+        val HIDDEN_PLAYLIST_KEYS = stringSetPreferencesKey("hidden_playlist_keys")
+    }
+
+    override val hiddenPlaylistKeys: Flow<Set<String>> =
+        settingsDataStore.data.map { prefs -> prefs[HIDDEN_PLAYLIST_KEYS].orEmpty() }
+
+    override suspend fun setHiddenPlaylistKeys(keys: Set<String>) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { prefs -> prefs[HIDDEN_PLAYLIST_KEYS] = keys }
+        }
     }
 }
 

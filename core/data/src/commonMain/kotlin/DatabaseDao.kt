@@ -692,6 +692,14 @@ interface DatabaseDao {
         id: Long,
     )
 
+    @Query("UPDATE local_playlist SET title = :title, description = :description, visibility = :visibility WHERE id = :id")
+    suspend fun updateLocalPlaylistDetails(
+        title: String,
+        description: String,
+        visibility: String,
+        id: Long,
+    )
+
     @Query("UPDATE local_playlist SET tracks = :tracks WHERE id = :id")
     suspend fun updateLocalPlaylistTracks(
         tracks: List<String>,

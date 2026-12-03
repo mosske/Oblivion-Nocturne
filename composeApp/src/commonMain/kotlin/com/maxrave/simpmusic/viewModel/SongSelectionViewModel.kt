@@ -127,8 +127,8 @@ class SongSelectionViewModel(
                     .addTrackToLocalPlaylist(
                         id = playlistId,
                         song = song,
-                        successMessage = getString(Res.string.added_to_playlist),
-                        updatedYtMessage = getString(Res.string.added_to_playlist),
+                        successMessage = "Added Successfully",
+                        updatedYtMessage = "Added Successfully",
                         errorMessage = getString(Res.string.error),
                     ).collectResource(
                         onSuccess = { added++ },
@@ -137,7 +137,7 @@ class SongSelectionViewModel(
             }
             // One toast for the batch: 25 songs would otherwise stack 25 toasts.
             makeToast(
-                if (added > 0) getString(Res.string.added_to_playlist) else getString(Res.string.error),
+                if (added > 0) "Added Successfully" else getString(Res.string.error),
             )
         }
     }

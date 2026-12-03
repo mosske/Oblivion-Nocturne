@@ -454,12 +454,14 @@ class LocalPlaylistViewModel(
         viewModelScope.launch {
             showLoadingDialog(message = getString(Res.string.updating))
             localPlaylistRepository
-                .updateTitleLocalPlaylist(
-                    id,
-                    title,
-                    getString(Res.string.updated),
-                    getString(Res.string.updated_to_youtube_playlist),
-                    getString(Res.string.error),
+                .updatePlaylistDetailsLocalPlaylist(
+                    id = id,
+                    newTitle = title,
+                    newDescription = "",
+                    newVisibility = "PRIVATE",
+                    updatedMessage = getString(Res.string.updated),
+                    updatedYtMessage = getString(Res.string.updated_to_youtube_playlist),
+                    errorMessage = getString(Res.string.error),
                 ).collectResource(
                     onSuccess = {
                         makeToast(it)
@@ -468,6 +470,39 @@ class LocalPlaylistViewModel(
                     },
                     onError = {
                         makeToast(it)
+                        hideLoadingDialog()
+                    },
+                )
+        }
+    }
+
+    fun updatePlaylistDetails(
+        id: Long,
+        title: String,
+        description: String = "",
+        visibility: String = "PRIVATE",
+    ) {
+        viewModelScope.launch {
+            showLoadingDialog(message = getString(Res.string.updating))
+            localPlaylistRepository
+                .updatePlaylistDetailsLocalPlaylist(
+                    id = id,
+                    newTitle = title,
+                    newDescription = description,
+                    newVisibility = visibility,
+                    updatedMessage = "Save successful",
+                    updatedYtMessage = "Save successful",
+                    errorMessage = getString(Res.string.error),
+                ).collectResource(
+                    onSuccess = {
+                        Logger.d(tag, "updatePlaylistDetails: title='$title', visibility='$visibility', descLen=${description.length}")
+                        makeToast("Save successful")
+                        updatePlaylistState(id, refresh = true)
+                        hideLoadingDialog()
+                    },
+                    onError = {
+                        makeToast(it)
+                        updatePlaylistState(id, refresh = true)
                         hideLoadingDialog()
                     },
                 )
@@ -745,8 +780,8 @@ class LocalPlaylistViewModel(
                     .addTrackToLocalPlaylist(
                         id,
                         track.toSongEntity(),
-                        getString(Res.string.added_to_playlist),
-                        getString(Res.string.added_to_youtube_playlist),
+                        "Added Successfully",
+                        "Added Successfully",
                         getString(Res.string.can_t_add_to_youtube_playlist),
                     ).collectLatestResource(
                         onSuccess = {
@@ -955,6 +990,8 @@ class LocalPlaylistViewModel(
                             it.copy(
                                 id = pl.id,
                                 title = pl.title,
+                                description = pl.description,
+                                visibility = pl.visibility.ifBlank { "PRIVATE" },
                                 thumbnail = pl.thumbnail,
                                 inLibrary = pl.inLibrary,
                                 downloadState = pl.downloadState,
@@ -1086,6 +1123,8 @@ sealed class LocalPlaylistUIEvent {
 data class LocalPlaylistState(
     val id: Long,
     val title: String,
+    val description: String = "",
+    val visibility: String = "PRIVATE",
     val thumbnail: String? = null,
     val colors: List<Color> =
         listOf(

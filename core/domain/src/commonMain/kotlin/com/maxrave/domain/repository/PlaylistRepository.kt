@@ -77,6 +77,13 @@ interface PlaylistRepository {
         newTitle: String,
     ): Flow<Resource<String>>
 
+    fun updateYourYouTubePlaylistDetails(
+        playlistId: String,
+        newTitle: String,
+        newDescription: String,
+        newVisibility: String,
+    ): Flow<Resource<String>>
+
     suspend fun insertYourYouTubePlaylist(yourYouTubePlaylist: YourYouTubePlaylistList)
 
     /**

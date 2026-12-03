@@ -276,4 +276,4 @@ if (!isFullBuild) {
         finalizedBy(cleanSentryMetaTask)
     }
 }
-base.archivesName.set("Oblivion-Nocturne")
+base.archivesName.set("Oblivion_Nocturne")
