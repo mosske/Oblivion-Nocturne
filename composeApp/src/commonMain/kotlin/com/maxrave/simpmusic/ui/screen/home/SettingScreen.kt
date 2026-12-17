@@ -451,8 +451,6 @@ import oblivionnocturne.composeapp.generated.resources.backup_downloaded_descrip
 import oblivionnocturne.composeapp.generated.resources.backup_frequency
 import oblivionnocturne.composeapp.generated.resources.balance_media_loudness
 import oblivionnocturne.composeapp.generated.resources.better_lyrics
-import oblivionnocturne.composeapp.generated.resources.blog_notification_description
-import oblivionnocturne.composeapp.generated.resources.blog_notification_title
 import com.oblivion.nocturne.ui.navigation.destination.home.AnalyticsDestination
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -2814,8 +2812,6 @@ fun SettingScreen(
                 )
                 if (getPlatform() == Platform.Android) {
                     SettingItem(
-                        title = stringResource(Res.string.blog_notification_title),
-                        subtitle = stringResource(Res.string.blog_notification_description),
                         switch = (blogNotificationEnabled to { viewModel.setBlogNotificationEnabled(it) }),
                     )
                 }

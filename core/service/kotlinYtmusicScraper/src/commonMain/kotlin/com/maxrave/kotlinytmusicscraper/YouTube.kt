@@ -660,6 +660,194 @@ class YouTube {
             )
         }
 
+    private fun appendPrivacyDebugLog(line: String) {
+        runCatching {
+            val f = java.io.File("/sdcard/Download/oblivion_privacy_debug.txt")
+            if (f.parentFile?.exists() == true) {
+                f.appendText(line + "\n")
+            }
+        }
+    }
+
+    private fun extractEnclosingObject(json: String, pivotIndex: Int, maxStepsUp: Int = 5): String {
+        if (pivotIndex < 0 || pivotIndex >= json.length) return ""
+        var start = pivotIndex
+        var depth = 0
+        var steps = 0
+        var inString = false
+        var escape = false
+
+        // Walk backwards to find enclosing '{' objects
+        var i = pivotIndex
+        while (i >= 0) {
+            val ch = json[i]
+            if (escape) {
+                escape = false
+                i--
+                continue
+            }
+            if (ch == '\\') {
+                escape = true
+                i--
+                continue
+            }
+            if (ch == '"') {
+                inString = !inString
+                i--
+                continue
+            }
+            if (!inString) {
+                if (ch == '}') {
+                    depth++
+                } else if (ch == '{') {
+                    if (depth > 0) {
+                        depth--
+                    } else {
+                        start = i
+                        steps++
+                        if (steps >= 2) break
+                    }
+                }
+            }
+            i--
+        }
+
+        // Walk forward to match braces from start (capped at 4000 chars for safety)
+        val limit = minOf(json.length, start + 4000)
+        var braceDepth = 0
+        var strOpen = false
+        var esc = false
+        var end = minOf(json.length, pivotIndex + 800)
+        var j = start
+        while (j < limit) {
+            val ch = json[j]
+            if (esc) {
+                esc = false
+                j++
+                continue
+            }
+            if (ch == '\\') {
+                esc = true
+                j++
+                continue
+            }
+            if (ch == '"') {
+                strOpen = !strOpen
+                j++
+                continue
+            }
+            if (!strOpen) {
+                if (ch == '{') {
+                    braceDepth++
+                } else if (ch == '}') {
+                    braceDepth--
+                    if (braceDepth <= 0) {
+                        end = j + 1
+                        break
+                    }
+                }
+            }
+            j++
+        }
+        return json.substring(start, end)
+    }
+
+    private fun classifyPrivacyValue(text: String): String? {
+        val upper = text.uppercase()
+        return when {
+            upper.contains("UNLISTED") -> "UNLISTED"
+            upper.contains("PRIVATE") -> "PRIVATE"
+            upper.contains("PUBLIC") || upper.contains("GLOBE") -> "PUBLIC"
+            else -> null
+        }
+    }
+
+    suspend fun getYouTubePlaylistPrivacy(playlistId: String): Result<String?> =
+        runCatching {
+            val rawId = playlistId.removePrefix("VL")
+            val plId = "VL$rawId"
+
+            fun extractPrivacyFromBrowseJson(rawJson: String, label: String): String? {
+                val editHeaderIdx = rawJson.indexOf("musicEditablePlaylistDetailHeaderRenderer")
+                val scopedJson =
+                    if (editHeaderIdx >= 0) {
+                        rawJson.substring(editHeaderIdx, minOf(rawJson.length, editHeaderIdx + 28000))
+                    } else {
+                        rawJson.take(28000)
+                    }
+
+                val shelfBoundary =
+                    listOf(
+                        scopedJson.indexOf("musicPlaylistShelfRenderer"),
+                        scopedJson.indexOf("twoColumnBrowseResultsRenderer"),
+                    ).filter { it > 0 }.minOrNull() ?: scopedJson.length
+                val headerOnlyJson = scopedJson.substring(0, shelfBoundary)
+
+                // 1. Inspect each object containing "isSelected": true / "selected": true in isolation
+                val selectedMarkerRegex = Regex("""(?i)"(?:isSelected|selected)"\s*:\s*true""")
+                for (marker in selectedMarkerRegex.findAll(headerOnlyJson)) {
+                    val objSlice = extractEnclosingObject(headerOnlyJson, marker.range.first)
+                    val privacyFieldMatch =
+                        Regex("""(?i)"(?:playlistPrivacy|privacyStatus|privacy|value|iconType|accessibilityLabel|label|text)"\s*:\s*"([^"]*(?:PUBLIC|UNLISTED|PRIVATE|LOCK|GLOBE)[^"]*)"""")
+                            .findAll(objSlice)
+                            .mapNotNull { classifyPrivacyValue(it.groupValues[1]) }
+                            .firstOrNull()
+                    if (privacyFieldMatch != null) {
+                        appendPrivacyDebugLog("[$label] id=$rawId -> selectedObj=$privacyFieldMatch")
+                        return privacyFieldMatch
+                    }
+                }
+
+                // 2. Check explicit privacyStatus / playlistPrivacy when not inside multi-option dropdown
+                val explicitMatches =
+                    Regex("""(?i)"(?:playlistPrivacy|privacyStatus)"\s*:\s*"(?:PRIVACY_TYPE_)?(PUBLIC|UNLISTED|PRIVATE)"""")
+                        .findAll(headerOnlyJson)
+                        .map { it.groupValues[1].uppercase() }
+                        .distinct()
+                        .toList()
+                if (explicitMatches.size == 1) {
+                    appendPrivacyDebugLog("[$label] id=$rawId -> explicitSingle=${explicitMatches[0]}")
+                    return explicitMatches[0]
+                }
+
+                // 3. Check single unambiguous PRIVACY_* token in header
+                val privacyTokens =
+                    Regex("""(?i)\bPRIVACY_(?:TYPE_)?(PUBLIC|UNLISTED|PRIVATE)\b""")
+                        .findAll(headerOnlyJson)
+                        .map { it.groupValues[1].uppercase() }
+                        .distinct()
+                        .toList()
+                if (privacyTokens.size == 1) {
+                    appendPrivacyDebugLog("[$label] id=$rawId -> singleToken=${privacyTokens[0]}")
+                    return privacyTokens[0]
+                }
+
+                // 4. Check header/subtitle/badge iconType outside dropdown options
+                val beforeEditFormIdx = headerOnlyJson.indexOf("editHeader").takeIf { it > 0 } ?: headerOnlyJson.length
+                val visibleHeaderJson = headerOnlyJson.substring(0, beforeEditFormIdx)
+                for (m in Regex(""""iconType"\s*:\s*"([^"]+)"""").findAll(visibleHeaderJson)) {
+                    val mapped = classifyPrivacyValue(m.groupValues[1])
+                    if (mapped != null) {
+                        appendPrivacyDebugLog("[$label] id=$rawId -> visibleIcon=${m.groupValues[1]} => $mapped")
+                        return mapped
+                    }
+                }
+
+                appendPrivacyDebugLog("[$label] id=$rawId -> unresolved (editIdx=$editHeaderIdx, explicit=$explicitMatches, tokens=$privacyTokens)")
+                return null
+            }
+
+            val webRemixResult =
+                runCatching {
+                    ytMusic.browse(
+                        client = WEB_REMIX,
+                        browseId = plId,
+                        setLogin = true,
+                    ).bodyAsText()
+                }
+            webRemixResult.getOrNull()?.let { extractPrivacyFromBrowseJson(it, "WEB_REMIX") }
+        }
+
     suspend fun getYouTubePlaylistFullTracksWithSetVideoId(playlistId: String): Result<List<Pair<SongItem, String>>> =
         runCatching {
             val plId = if (playlistId.startsWith("VL")) playlistId else "VL$playlistId"

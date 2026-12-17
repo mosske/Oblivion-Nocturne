@@ -3019,6 +3019,7 @@ fun PlaylistBottomSheet(
     isYourYouTubePlaylist: Boolean,
     onEditTitle: (newTitle: String) -> Unit = {},
     onEditPlaylistDetails: (newTitle: String, newDescription: String, newVisibility: String) -> Unit = { t, _, _ -> onEditTitle(t) },
+    onReorderSongs: (() -> Unit)? = null,
     onSaveToLocal: () -> Unit,
     onAddToQueue: (() -> Unit)? = null,
     localPlaylistRepository: LocalPlaylistRepository = koinInject(),
@@ -3320,6 +3321,31 @@ fun PlaylistBottomSheet(
                             style = typo().bodyLarge,
                             color = Color.White,
                         )
+                    }
+                    if (onReorderSongs != null) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onReorderSongs()
+                                        hideModalBottomSheet()
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Icon(
+                                imageVector = SimpIcons.QueueMusic,
+                                contentDescription = null,
+                                tint = Color(0xFFF3C669),
+                            )
+                            Text(
+                                text = "Reorder Songs",
+                                style = typo().bodyLarge,
+                                color = Color.White,
+                            )
+                        }
                     }
                     ActionButton(
                         icon =

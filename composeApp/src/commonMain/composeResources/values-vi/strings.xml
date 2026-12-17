@@ -140,10 +140,8 @@
     <string name="buy_me_a_coffee">Hỗ trợ tôi</string>
     <string name="developer_blog">Blog của nhà phát triển</string>
     <string name="developer_blog_tagline">Đọc các ghi chép của nhà phát triển, hướng dẫn &amp; đằng sau các tính năng</string>
-    <string name="blog_promo_title">Một vài điều mới đến từ nhà phát triển</string>
-    <string name="blog_promo_message">Tôi vừa ra mắt blog cá nhân của mình tại github.com/mosske/Oblivion-Nocturne — nơi chia sẻ câu chuyện đằng sau OblivionNocturne, những phân tích chuyên sâu về công nghệ âm nhạc và những ghi chú kỹ thuật. Hãy ghé thăm nếu bạn tò mò nhé ✨</string>
-    <string name="visit_blog">Ghé thăm blog</string>
-    <string name="paypal">PayPal</string>
+<string name="blog_promo_message">Tôi vừa ra mắt blog cá nhân của mình tại github.com/mosske/Oblivion-Nocturne — nơi chia sẻ câu chuyện đằng sau OblivionNocturne, những phân tích chuyên sâu về công nghệ âm nhạc và những ghi chú kỹ thuật. Hãy ghé thăm nếu bạn tò mò nhé ✨</string>
+<string name="paypal">PayPal</string>
     <string name="title">Tiêu đề</string>
     <string name="custom_order">Bộ lọc tuỳ chỉnh</string>
     <string name="album">Album</string>
@@ -711,8 +709,7 @@
     <string name="quit_app">Thoát ứng dụng</string>
     <string name="local_tracking_title">Theo dõi lịch sử nghe cục bộ</string>
     <string name="local_tracking_description">Ghi lại lịch sử nghe nhạc vào cơ sở dữ liệu cục bộ</string>
-    <string name="blog_notification_title">Thông báo về các bài blog mới</string>
-    <string name="blog_notification_description">Nhận thông báo khi có bài blog mới được phát hành</string>
+<string name="blog_notification_description">Nhận thông báo khi có bài blog mới được phát hành</string>
     <string name="oblivionnocturne_charts">OblivionNocturne Charts</string>
     <string name="crossfading">Đang chuyển bài mượt mà</string>
     <string name="your_320kbps_url">Đường dẫn link 320kbps của bạn</string>

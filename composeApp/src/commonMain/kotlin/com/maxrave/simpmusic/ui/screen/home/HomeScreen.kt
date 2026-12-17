@@ -132,7 +132,6 @@ import com.oblivion.nocturne.extension.mouseDragScroll
 import com.oblivion.nocturne.extension.rgbFactor
 import com.oblivion.nocturne.extension.ultraThinBarStyle
 import com.oblivion.nocturne.getPlatform
-import com.oblivion.nocturne.ui.component.BlogPromoDialog
 import com.oblivion.nocturne.ui.component.CenterLoadingBox
 import com.oblivion.nocturne.ui.component.Chip
 import com.oblivion.nocturne.ui.component.CreateActions
@@ -240,8 +239,6 @@ import oblivionnocturne.composeapp.generated.resources.warning
 import oblivionnocturne.composeapp.generated.resources.what_is_best_choice_today
 import oblivionnocturne.composeapp.generated.resources.workout
 
-// DataStore key for blog-promo one-shot dialog. Bump the suffix (v2, v3, …) to re-promote.
-private const val BLOG_PROMO_KEY = "blog_promo_v1_seen"
 
 // Launch banner timing: how long Home's own launch dialogs get to settle, and how long the screen must
 // stay free of other dialogs before the banner draws.
@@ -379,9 +376,6 @@ fun HomeScreen(
     var showRequestShareLyricsPermissions by rememberSaveable {
         mutableStateOf(false)
     }
-    var showBlogPromoDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
     var showFootgunsDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -457,11 +451,6 @@ fun HomeScreen(
             showReviewDialog = true
         } else if ((openAppTime == 1 || openAppTime % 15 == 0) && openAppTime <= 60 && !shareLyricsPermissions) {
             showRequestShareLyricsPermissions = true
-        } else if (openAppTime == 5) {
-            // Blog promo: one-shot after 5 app opens, bump key suffix to re-promote later
-            if (sharedViewModel.getString(BLOG_PROMO_KEY) != "true") {
-                showBlogPromoDialog = true
-            }
         } else if (openAppTime % 10 == 6 &&
             openAppTime <= 46 &&
             sharedViewModel.getString(FOOTGUNS_STAR_KEY) != "true"
@@ -541,20 +530,6 @@ fun HomeScreen(
             },
         )
     }
-
-    if (showBlogPromoDialog) {
-        BlogPromoDialog(
-            onDismissRequest = {
-                sharedViewModel.putString(BLOG_PROMO_KEY, "true")
-                showBlogPromoDialog = false
-            },
-            onVisitBlog = {
-                sharedViewModel.putString(BLOG_PROMO_KEY, "true")
-                showBlogPromoDialog = false
-            },
-        )
-    }
-
     if (showRequestShareLyricsPermissions) {
         ShareSavedLyricsDialog(
             onDismissRequest = {
@@ -572,7 +547,7 @@ fun HomeScreen(
     }
 
     val otherDialogOpen =
-        appDialogOpen || showReviewDialog || showRequestShareLyricsPermissions || showBlogPromoDialog ||
+        appDialogOpen || showReviewDialog || showRequestShareLyricsPermissions || 
             showFootgunsDialog || shouldShowLogInAlert
     // The launch banner, decided once per launch. It waits for Home to settle on its own dialogs (the
     // open count and the lyrics-sharing flag load just after the first frame) and for the update check

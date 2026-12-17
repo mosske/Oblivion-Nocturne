@@ -9,6 +9,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -39,6 +42,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.zIndex
+import android.widget.Toast
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -190,6 +207,7 @@ fun PlaylistScreen(
     var searchBarHeightPx by remember { mutableStateOf(0) }
 
     val lazyState = rememberLazyListState()
+    val context = LocalContext.current
     val firstItemVisible by remember {
         derivedStateOf {
             lazyState.firstVisibleItemIndex == 0
@@ -275,6 +293,85 @@ fun PlaylistScreen(
     var playlistBottomSheetShow by remember {
         mutableStateOf(false)
     }
+    var isReorderMode by remember {
+        mutableStateOf(false)
+    }
+    var isSyncingOrder by remember {
+        mutableStateOf(false)
+    }
+    var reorderTracks by remember {
+        mutableStateOf<List<Track>>(emptyList())
+    }
+    var initialReorderTracks by remember {
+        mutableStateOf<List<Track>>(emptyList())
+    }
+    var draggedFromIndex by remember {
+        mutableStateOf<Int?>(null)
+    }
+    var dragTargetIndex by remember {
+        mutableStateOf<Int?>(null)
+    }
+    var dragOffsetY by remember {
+        mutableStateOf(0f)
+    }
+    var dragStartAnchorY by remember {
+        mutableStateOf<Float?>(null)
+    }
+    var dragStartScrollOffsetPx by remember {
+        mutableStateOf(0f)
+    }
+    var dragCurrentScrollOffsetPx by remember {
+        mutableStateOf(0f)
+    }
+    val rowHeightsPx = remember { mutableMapOf<Int, Float>() }
+    LaunchedEffect(isReorderMode, tracks) {
+        if (isReorderMode && tracks.isNotEmpty() && draggedFromIndex == null) {
+            if (reorderTracks.isEmpty() || reorderTracks.map { it.videoId } != tracks.map { it.videoId }) {
+                reorderTracks = tracks
+                initialReorderTracks = tracks
+            }
+        }
+    }
+    LaunchedEffect(isReorderMode, draggedFromIndex) {
+        if (!isReorderMode || draggedFromIndex == null) return@LaunchedEffect
+        while (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true) {
+            val viewportHeight = lazyState.layoutInfo.viewportSize.height.toFloat()
+            if (viewportHeight > 0f) {
+                val edgeZone = (viewportHeight * 0.20f).coerceAtLeast(96f)
+                val anchor = dragStartAnchorY ?: (viewportHeight * 0.5f)
+                val currentFingerY = (anchor + dragOffsetY).coerceIn(0f, viewportHeight)
+                val scrollSpeedPx =
+                    when {
+                        currentFingerY < edgeZone -> {
+                            val intensity = ((edgeZone - currentFingerY) / edgeZone).coerceIn(0f, 1f)
+                            -((intensity * intensity) * 44f + 8f)
+                        }
+                        currentFingerY > (viewportHeight - edgeZone) -> {
+                            val intensity = ((currentFingerY - (viewportHeight - edgeZone)) / edgeZone).coerceIn(0f, 1f)
+                            ((intensity * intensity) * 44f + 8f)
+                        }
+                        else -> 0f
+                    }
+                if (kotlin.math.abs(scrollSpeedPx) > 0.5f) {
+                    val consumed = lazyState.scrollBy(scrollSpeedPx)
+                    dragCurrentScrollOffsetPx += consumed
+                    val avgRowHeight =
+                        if (rowHeightsPx.isNotEmpty()) rowHeightsPx.values.average().toFloat()
+                        else 180f
+                    val startIdx = draggedFromIndex ?: break
+                    val totalVisualDeltaY = dragOffsetY + (dragCurrentScrollOffsetPx - dragStartScrollOffsetPx)
+                    val rowDelta = kotlin.math.round(totalVisualDeltaY / avgRowHeight).toInt()
+                    dragTargetIndex =
+                        (startIdx + rowDelta).coerceIn(
+                            0,
+                            (reorderTracks.size - 1).coerceAtLeast(0),
+                        )
+                }
+            }
+            kotlinx.coroutines.delay(16L)
+        }
+    }
+
 
     val onPlaylistItemClick: (videoId: String) -> Unit = { videoId ->
         viewModel.onUIEvent(
@@ -487,7 +584,7 @@ fun PlaylistScreen(
                                                                         stringResource(Res.string.playlist)
                                                                     },
                                                                 )
-                                                                val visibilityLabel = data.privacy.ifBlank { "PRIVATE" }
+                                                                val visibilityLabel = com.oblivion.nocturne.data.parser.normalizePlaylistVisibility(data.privacy, default = "PUBLIC")
                                                                     .lowercase()
                                                                     .replaceFirstChar { it.uppercase() }
                                                                 append(" • ")
@@ -646,7 +743,7 @@ fun PlaylistScreen(
                                                                         stringResource(Res.string.playlist)
                                                                     },
                                                                 )
-                                                                val visibilityLabel = data.privacy.ifBlank { "PRIVATE" }
+                                                                val visibilityLabel = com.oblivion.nocturne.data.parser.normalizePlaylistVisibility(data.privacy, default = "PUBLIC")
                                                                     .lowercase()
                                                                     .replaceFirstChar { it.uppercase() }
                                                                 append(" • ")
@@ -935,6 +1032,55 @@ fun PlaylistScreen(
                                                             }
                                                         }
                                                         if (!data.isRadio) {
+                                                            Spacer(modifier = Modifier.width(8.dp))
+                                                            Box(
+                                                                modifier =
+                                                                    Modifier
+                                                                        .size(48.dp)
+                                                                        .clip(CircleShape)
+                                                                        .background(
+                                                                            if (isReorderMode) Color(0xFFF3C669)
+                                                                            else Color.White.copy(alpha = 0.12f),
+                                                                        )
+                                                                        .clickable {
+                                                                            if (isReorderMode) {
+                                                                                reorderTracks = initialReorderTracks
+                                                                                isReorderMode = false
+                                                                                isSyncingOrder = false
+                                                                                draggedFromIndex = null
+                                                                                dragTargetIndex = null
+                                                                                dragOffsetY = 0f
+                                                                            } else {
+                                                                                val snapshot = tracks.toList()
+                                                                                initialReorderTracks = snapshot
+                                                                                reorderTracks = snapshot
+                                                                                isReorderMode = true
+                                                                            }
+                                                                        },
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                val handleColor = if (isReorderMode) Color.Black else Color.White
+                                                                androidx.compose.foundation.Canvas(
+                                                                    modifier = Modifier.size(20.dp),
+                                                                ) {
+                                                                    val stroke = 2.4.dp.toPx()
+                                                                    val h = size.height
+                                                                    val w = size.width
+                                                                    listOf(0.25f, 0.5f, 0.75f).forEach { frac ->
+                                                                        val y = h * frac
+                                                                        drawLine(
+                                                                            color = handleColor,
+                                                                            start = androidx.compose.ui.geometry.Offset(w * 0.15f, y),
+                                                                            end = androidx.compose.ui.geometry.Offset(w * 0.85f, y),
+                                                                            strokeWidth = stroke,
+                                                                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                            Spacer(modifier = Modifier.width(8.dp))
+                                                        }
+                                                        if (!data.isRadio) {
                                                             Box(
                                                                 modifier =
                                                                     Modifier
@@ -1064,55 +1210,313 @@ fun PlaylistScreen(
                             )
                         }
                     }
-                    items(count = filteredTrack.size, key = { index ->
-                        val item = filteredTrack.getOrNull(index)
-                        (item?.videoId ?: "") + "item_$index"
+                    if (isReorderMode) {
+                        item(key = "reorder_mode_banner") {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color(0xFF1F1A12))
+                                        .border(1.dp, Color(0xFFF3C669).copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        if (!isSyncingOrder) {
+                                            reorderTracks = initialReorderTracks
+                                            isReorderMode = false
+                                            draggedFromIndex = null
+                                            dragTargetIndex = null
+                                            dragOffsetY = 0f
+                                        }
+                                    },
+                                ) {
+                                    Text("Cancel", color = Color.White.copy(alpha = 0.8f), style = typo().labelLarge)
+                                }
+                                Text(
+                                    text = if (isSyncingOrder) "Saving..." else "Hold & Drag Handle",
+                                    color = Color(0xFFF3C669),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                )
+                                Button(
+                                    onClick = {
+                                        if (!isSyncingOrder) {
+                                            isSyncingOrder = true
+                                            viewModel.reorderPlaylistTracks(
+                                                playlistId = id,
+                                                reorderedTracks = reorderTracks,
+                                                onComplete = { success ->
+                                                    isSyncingOrder = false
+                                                    isReorderMode = false
+                                                    draggedFromIndex = null
+                                                    dragTargetIndex = null
+                                                    dragOffsetY = 0f
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (success) "Save complete" else "Save failed",
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                },
+                                            )
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF3C669)),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        text = "Save",
+                                        color = Color.Black,
+                                        style = typo().labelMedium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    val activeList = if (isReorderMode) reorderTracks else filteredTrack
+                    items(count = activeList.size, key = { index ->
+                        val item = activeList.getOrNull(index)
+                        if (isReorderMode) {
+                            (item?.videoId ?: "") + "_reorder_${item.hashCode()}"
+                        } else {
+                            (item?.videoId ?: "") + "item_$index"
+                        }
                     }) { index ->
-                        val item = filteredTrack.getOrNull(index)
+                        val item = activeList.getOrNull(index)
                         if (item != null) {
-                            Column(modifier = Modifier.animateItem()) {
-                                if (playingTrack?.videoId == item.videoId && isPlaying) {
-                                    SongFullWidthItems(
-                                        forceDark = true,
-                                        isPlaying = true,
-                                        track = item,
-                                        onMoreClickListener = { onItemMoreClick(it) },
-                                        onClickListener = {
-                                            Logger.w("PlaylistScreen", "index: $index")
-                                            onPlaylistItemClick(it)
-                                        },
-                                        onAddToQueue = {
-                                            sharedViewModel.addListToQueue(
-                                                arrayListOf(item),
+                            val isBeingDragged = isReorderMode && draggedFromIndex == index
+                            val isDropTargetOutline =
+                                isReorderMode &&
+                                    dragTargetIndex == index &&
+                                    draggedFromIndex != null &&
+                                    draggedFromIndex != index
+                            val itemModifier =
+                                Modifier
+                                    .then(if (!isReorderMode) Modifier.animateItem() else Modifier)
+                                    .onGloballyPositioned { coords ->
+                                        rowHeightsPx[index] = coords.size.height.toFloat().coerceAtLeast(1f)
+                                    }
+                                    .zIndex(if (isBeingDragged) 20f else 0f)
+                                    .graphicsLayer {
+                                        if (isBeingDragged) {
+                                            val scrollCompensation = dragCurrentScrollOffsetPx - dragStartScrollOffsetPx
+                                            translationY = dragOffsetY + scrollCompensation
+                                            scaleX = 1.03f
+                                            scaleY = 1.03f
+                                            shadowElevation = 24f
+                                        } else {
+                                            translationY = 0f
+                                            scaleX = 1f
+                                            scaleY = 1f
+                                            shadowElevation = 0f
+                                        }
+                                    }
+                                    .then(
+                                        if (isDropTargetOutline) {
+                                            Modifier.border(
+                                                width = 2.dp,
+                                                color = Color(0xFFF3C669),
+                                                shape = RoundedCornerShape(14.dp),
                                             )
+                                        } else if (isBeingDragged) {
+                                            Modifier
+                                                .background(
+                                                    color = Color(0xFF2B2216).copy(alpha = 0.96f),
+                                                    shape = RoundedCornerShape(14.dp),
+                                                )
+                                                .border(
+                                                    width = 1.5.dp,
+                                                    color = Color(0xFFF3C669),
+                                                    shape = RoundedCornerShape(14.dp),
+                                                )
+                                        } else {
+                                            Modifier
                                         },
-                                        selectionMode = selectionState.isActive,
-                                        isSelected = selectionState.isSelected(item.videoId),
-                                        onLongClick = { selectionState.start(it) },
-                                        onSelectToggle = { selectionState.toggle(it) },
-                                        modifier = Modifier,
                                     )
+                            Column(modifier = itemModifier) {
+                                if (isReorderMode) {
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "${index + 1}",
+                                            color = if (isDropTargetOutline || isBeingDragged) Color(0xFFF3C669) else Color.White.copy(alpha = 0.65f),
+                                            style = typo().labelMedium,
+                                            modifier = Modifier.width(28.dp),
+                                        )
+                                        AsyncImage(
+                                            model =
+                                                ImageRequest
+                                                    .Builder(LocalPlatformContext.current)
+                                                    .data(item.thumbnails?.lastOrNull()?.url)
+                                                    .crossfade(true)
+                                                    .build(),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier =
+                                                Modifier
+                                                    .size(48.dp)
+                                                    .clip(RoundedCornerShape(8.dp)),
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = item.title,
+                                                color = Color.White,
+                                                style = typo().bodyMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = item.artists?.joinToString { it.name }.orEmpty(),
+                                                color = Color.White.copy(alpha = 0.7f),
+                                                style = typo().bodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .size(44.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(
+                                                        if (isBeingDragged) Color(0xFFF3C669).copy(alpha = 0.25f)
+                                                        else Color.White.copy(alpha = 0.08f),
+                                                    )
+                                                    .pointerInput(index, reorderTracks.size) {
+                                                        detectDragGesturesAfterLongPress(
+                                                            onDragStart = {
+                                                                val visibleInfo = lazyState.layoutInfo.visibleItemsInfo.find { it.index == index }
+                                                                val approxScrollPx =
+                                                                    lazyState.firstVisibleItemIndex * (rowHeightsPx[index] ?: 180f) +
+                                                                        lazyState.firstVisibleItemScrollOffset.toFloat()
+                                                                draggedFromIndex = index
+                                                                dragTargetIndex = index
+                                                                dragOffsetY = 0f
+                                                                dragStartAnchorY = visibleInfo?.offset?.toFloat()
+                                                                dragStartScrollOffsetPx = approxScrollPx
+                                                                dragCurrentScrollOffsetPx = approxScrollPx
+                                                            },
+                                                            onDragEnd = {
+                                                                val from = draggedFromIndex
+                                                                val to = dragTargetIndex
+                                                                if (from != null && to != null && from != to && from in reorderTracks.indices && to in reorderTracks.indices) {
+                                                                    val mutable = reorderTracks.toMutableList()
+                                                                    val moved = mutable.removeAt(from)
+                                                                    mutable.add(to.coerceIn(0, mutable.size), moved)
+                                                                    reorderTracks = mutable
+                                                                }
+                                                                draggedFromIndex = null
+                                                                dragTargetIndex = null
+                                                                dragOffsetY = 0f
+                                                                dragStartAnchorY = null
+                                                            },
+                                                            onDragCancel = {
+                                                                val from = draggedFromIndex
+                                                                val to = dragTargetIndex
+                                                                if (from != null && to != null && from != to && from in reorderTracks.indices && to in reorderTracks.indices) {
+                                                                    val mutable = reorderTracks.toMutableList()
+                                                                    val moved = mutable.removeAt(from)
+                                                                    mutable.add(to.coerceIn(0, mutable.size), moved)
+                                                                    reorderTracks = mutable
+                                                                }
+                                                                draggedFromIndex = null
+                                                                dragTargetIndex = null
+                                                                dragOffsetY = 0f
+                                                                dragStartAnchorY = null
+                                                            },
+                                                            onDrag = { change, dragAmount ->
+                                                                change.consume()
+                                                                dragOffsetY += dragAmount.y
+                                                                val startIdx = draggedFromIndex ?: return@detectDragGesturesAfterLongPress
+                                                                val avgRowHeight =
+                                                                    if (rowHeightsPx.isNotEmpty()) rowHeightsPx.values.average().toFloat()
+                                                                    else 180f
+                                                                val totalVisualDeltaY = dragOffsetY + (dragCurrentScrollOffsetPx - dragStartScrollOffsetPx)
+                                                                val deltaSlots = kotlin.math.round(totalVisualDeltaY / avgRowHeight).toInt()
+                                                                dragTargetIndex = (startIdx + deltaSlots).coerceIn(0, (reorderTracks.size - 1).coerceAtLeast(0))
+                                                            },
+                                                        )
+                                                    },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            androidx.compose.foundation.Canvas(
+                                                modifier = Modifier.size(18.dp),
+                                            ) {
+                                                val stroke = 2.2.dp.toPx()
+                                                val h = size.height
+                                                val w = size.width
+                                                listOf(0.28f, 0.5f, 0.72f).forEach { frac ->
+                                                    val y = h * frac
+                                                    drawLine(
+                                                        color = Color(0xFFF3C669),
+                                                        start = androidx.compose.ui.geometry.Offset(w * 0.15f, y),
+                                                        end = androidx.compose.ui.geometry.Offset(w * 0.85f, y),
+                                                        strokeWidth = stroke,
+                                                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 } else {
-                                    SongFullWidthItems(
-                                        forceDark = true,
-                                        isPlaying = false,
-                                        track = item,
-                                        onMoreClickListener = { onItemMoreClick(it) },
-                                        onClickListener = {
-                                            Logger.w("PlaylistScreen", "index: $index")
-                                            onPlaylistItemClick(it)
-                                        },
-                                        onAddToQueue = {
-                                            sharedViewModel.addListToQueue(
-                                                arrayListOf(item),
-                                            )
-                                        },
-                                        selectionMode = selectionState.isActive,
-                                        isSelected = selectionState.isSelected(item.videoId),
-                                        onLongClick = { selectionState.start(it) },
-                                        onSelectToggle = { selectionState.toggle(it) },
-                                        modifier = Modifier,
-                                    )
+                                    if (playingTrack?.videoId == item.videoId && isPlaying) {
+                                        SongFullWidthItems(
+                                            forceDark = true,
+                                            isPlaying = true,
+                                            track = item,
+                                            onMoreClickListener = { onItemMoreClick(it) },
+                                            onClickListener = {
+                                                Logger.w("PlaylistScreen", "index: $index")
+                                                onPlaylistItemClick(it)
+                                            },
+                                            onAddToQueue = {
+                                                sharedViewModel.addListToQueue(
+                                                    arrayListOf(item),
+                                                )
+                                            },
+                                            selectionMode = selectionState.isActive,
+                                            isSelected = selectionState.isSelected(item.videoId),
+                                            onLongClick = { selectionState.start(it) },
+                                            onSelectToggle = { selectionState.toggle(it) },
+                                            modifier = Modifier,
+                                        )
+                                    } else {
+                                        SongFullWidthItems(
+                                            forceDark = true,
+                                            isPlaying = false,
+                                            track = item,
+                                            onMoreClickListener = { onItemMoreClick(it) },
+                                            onClickListener = {
+                                                Logger.w("PlaylistScreen", "index: $index")
+                                                onPlaylistItemClick(it)
+                                            },
+                                            onAddToQueue = {
+                                                sharedViewModel.addListToQueue(
+                                                    arrayListOf(item),
+                                                )
+                                            },
+                                            selectionMode = selectionState.isActive,
+                                            isSelected = selectionState.isSelected(item.videoId),
+                                            onLongClick = { selectionState.start(it) },
+                                            onSelectToggle = { selectionState.toggle(it) },
+                                            modifier = Modifier,
+                                        )
+                                    }
                                 }
                                 if (index < filteredTrack.size - 1) {
                                     HorizontalDivider(

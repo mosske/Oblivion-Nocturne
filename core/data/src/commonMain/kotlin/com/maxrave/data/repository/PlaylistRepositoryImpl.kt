@@ -271,8 +271,6 @@ internal class PlaylistRepositoryImpl(
                                     ?.contents
                                     ?.get(0)
                                     ?.musicEditablePlaylistDetailHeaderRenderer
-                                    ?.header
-                                    ?.musicResponsiveHeaderRenderer
                         Logger.d("Header", "header: $header")
                         val finalContinueParam =
                             result.getPlaylistContinuation()
@@ -515,10 +513,19 @@ internal class PlaylistRepositoryImpl(
                         Logger.d("getPlaylistData", "Endpoint: $radioEndpoint $shuffleEndpoint")
                         try {
                             parsePlaylistData(header, data ?: emptyList(), playlistId, viewString)?.let { playlist ->
+                                val livePrivacy =
+                                    youTube.getYouTubePlaylistPrivacy(playlist.id)
+                                        .getOrNull()
+                                val resolvedPrivacy =
+                                    com.oblivion.nocturne.data.parser.normalizePlaylistVisibility(
+                                        livePrivacy ?: playlist.privacy,
+                                        default = "PUBLIC",
+                                    )
                                 emit(
                                     Resource.Success<Pair<PlaylistBrowse, String?>>(
                                         Pair(
                                             playlist.copy(
+                                                privacy = resolvedPrivacy,
                                                 tracks =
                                                     playlist.tracks.toMutableList().apply {
                                                         addAll(listContent)
@@ -762,12 +769,16 @@ internal class PlaylistRepositoryImpl(
         newVisibility: String,
     ): Flow<Resource<String>> =
         flow {
+            val normalizedVisibility = com.oblivion.nocturne.data.parser.normalizePlaylistVisibility(
+                raw = newVisibility,
+                default = "PUBLIC",
+            )
             youTube
                 .editPlaylist(
                     playlistId = playlistId,
                     title = newTitle,
                     description = newDescription,
-                    privacy = newVisibility,
+                    privacy = normalizedVisibility,
                 ).onSuccess {
                     emit(Resource.Success("Save successful"))
                 }.onFailure {

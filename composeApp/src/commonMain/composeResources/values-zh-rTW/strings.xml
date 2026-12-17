@@ -135,8 +135,7 @@
     <string name="buy_me_a_coffee">求贊助QAQ</string>
     <string name="developer_blog">部落格</string>
     <string name="developer_blog_tagline">閱讀開發日誌、教學及幕後花絮</string>
-    <string name="blog_promo_title">來自開發者的最新動態</string>
-    <string name="visit_blog">訪問紀錄</string>
+<string name="visit_blog">訪問紀錄</string>
     <string name="paypal">Paypal</string>
     <string name="title">標題</string>
     <string name="custom_order">客製訂單</string>
@@ -690,8 +689,7 @@
     <string name="quit_app">退出app</string>
     <string name="local_tracking_title">本地追蹤收聽歷史記錄</string>
     <string name="local_tracking_description">將您的收聽歷史記錄到本機資料庫</string>
-    <string name="blog_notification_title">部落格文章通知</string>
-    <string name="blog_notification_description">在新文章發佈時接收通知</string>
+<string name="blog_notification_description">在新文章發佈時接收通知</string>
     <string name="oblivionnocturne_charts">OblivionNocturne排行榜</string>
     <string name="crossfading">交叉淡入淡出</string>
     <string name="your_320kbps_url">您的 320kbps URL</string>

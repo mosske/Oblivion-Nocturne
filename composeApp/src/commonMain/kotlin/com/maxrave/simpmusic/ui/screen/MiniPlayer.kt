@@ -33,6 +33,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -511,6 +512,75 @@ fun MiniPlayer(
                                                             animationMode = MarqueeAnimationMode.Immediately,
                                                         ).focusable(),
                                             )
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        val vizTransition = rememberInfiniteTransition(label = "miniViz")
+                                        val vizPhase by vizTransition.animateFloat(
+                                            initialValue = 0f,
+                                            targetValue = (kotlin.math.PI * 2.0).toFloat(),
+                                            animationSpec =
+                                                infiniteRepeatable(
+                                                    animation = tween(durationMillis = 900, easing = androidx.compose.animation.core.LinearEasing),
+                                                    repeatMode = RepeatMode.Restart,
+                                                ),
+                                            label = "miniVizPhase",
+                                        )
+                                        val vizProgressFraction = if (timelineState.total > 0L) (timelineState.current.toFloat() / timelineState.total.toFloat()).coerceIn(0f, 1f) else 0f
+                                        androidx.compose.foundation.Canvas(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .height(10.dp)
+                                                    .pointerInput(Unit) {
+                                                        detectTapGestures { offset ->
+                                                            if (size.width > 0) {
+                                                                val pct = ((offset.x / size.width.toFloat()).coerceIn(0f, 1f)) * 100f
+                                                                sharedViewModel.onUIEvent(UIEvent.UpdateProgress(pct))
+                                                            }
+                                                        }
+                                                    }
+                                                    .pointerInput(Unit) {
+                                                        detectHorizontalDragGestures { change, _ ->
+                                                            change.consume()
+                                                            if (size.width > 0) {
+                                                                val pct = ((change.position.x / size.width.toFloat()).coerceIn(0f, 1f)) * 100f
+                                                                sharedViewModel.onUIEvent(UIEvent.UpdateProgress(pct))
+                                                            }
+                                                        }
+                                                    },
+                                        ) {
+                                            val barCount = 24
+                                            val gap = 2.dp.toPx()
+                                            val totalGaps = gap * (barCount - 1)
+                                            val barWidth = ((size.width - totalGaps) / barCount).coerceAtLeast(2f)
+                                            val activeBars = (vizProgressFraction * barCount).toInt()
+                                            for (i in 0 until barCount) {
+                                                val norm = i.toFloat() / (barCount - 1).coerceAtLeast(1)
+                                                val wave =
+                                                    if (isPlaying) {
+                                                        0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(vizPhase + i * 0.55f))
+                                                    } else {
+                                                        0.25f + 0.35f * kotlin.math.abs(kotlin.math.sin(norm * kotlin.math.PI.toFloat()))
+                                                    }
+                                                val safeH = size.height.coerceAtLeast(1f)
+val minBarH = 3.dp.toPx().coerceAtMost(safeH)
+val maxBarH = safeH.coerceAtLeast(minBarH)
+val barHeight = (size.height * wave).coerceIn(minBarH, maxBarH)
+                                                val x = i * (barWidth + gap)
+                                                val y = (size.height - barHeight) / 2f
+                                                val color =
+                                                    if (i <= activeBars) {
+                                                        textColor.copy(alpha = 0.92f)
+                                                    } else {
+                                                        textColor.copy(alpha = 0.28f)
+                                                    }
+                                                drawRoundRect(
+                                                    color = color,
+                                                    topLeft = androidx.compose.ui.geometry.Offset(x, y),
+                                                    size = androidx.compose.ui.geometry.Size(barWidth, barHeight),
+                                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f, barWidth / 2f),
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -992,8 +1062,8 @@ fun MiniPlayer(
                     CapsuleProgress(
                         sliderValue = sliderValue,
                         loading = loading,
-                        trackHeight = if (showScrubber) 4.dp else 2.dp,
-                        thumbSize = 0.dp,
+                        trackHeight = 4.dp,
+                        thumbSize = 10.dp,
                         textColor = textColor,
                         progressColor = progressColor,
                         modifier =

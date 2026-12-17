@@ -252,11 +252,15 @@ internal class LocalPlaylistRepositoryImpl(
     ): Flow<LocalResource<String>> =
         flow {
             emit(LocalResource.Loading<String>())
+            val normalizedVisibility = com.oblivion.nocturne.data.parser.normalizePlaylistVisibility(
+                raw = newVisibility,
+                default = "PRIVATE",
+            )
             runCatching {
                 localDataSource.updateLocalPlaylistDetails(
                     title = newTitle,
                     description = newDescription,
-                    visibility = newVisibility,
+                    visibility = normalizedVisibility,
                     id = id,
                 )
             }.onSuccess {
@@ -268,7 +272,7 @@ internal class LocalPlaylistRepositoryImpl(
                             playlistId = ytId,
                             title = newTitle,
                             description = newDescription,
-                            privacy = newVisibility,
+                            privacy = normalizedVisibility,
                         ).onSuccess {
                             emit(LocalResource.Success(updatedYtMessage))
                         }.onFailure {
@@ -671,35 +675,91 @@ internal class LocalPlaylistRepositoryImpl(
         flow {
             emit(LocalResource.Loading())
             val localPlaylist = localDataSource.getLocalPlaylist(id) ?: return@flow
-            val nextTracks = localPlaylist.tracks?.toMutableList() ?: mutableListOf()
-            nextTracks.remove(song.videoId)
-            localDataSource.updateLocalPlaylistTracks(nextTracks, id)
-            localDataSource.deletePairSongLocalPlaylist(id, song.videoId)
             val ytPlaylistId = localPlaylist.youtubePlaylistId
-            if (ytPlaylistId != null) {
+            if (!ytPlaylistId.isNullOrBlank()) {
                 val entry = findSetVideoId(song.videoId, ytPlaylistId)
                 val setVideoId = entry?.setVideoId
-                if (entry != null && setVideoId != null) {
-                    youTube
-                        .removeItemYouTubePlaylist(ytPlaylistId, song.videoId, setVideoId)
-                        .onSuccess {
-                            // Nothing else ever deletes from set_video_id: a row left behind for an
-                            // entry YouTube no longer has would be sent again on the next lookup.
-                            // A legacy "" row is kept, since it may hold another playlist's entry
-                            // that the other playlist still falls back to.
-                            if (entry.youtubePlaylistId.isNotEmpty()) {
-                                localDataSource.deleteSetVideoId(entry.videoId, entry.youtubePlaylistId)
-                            }
-                            emit(LocalResource.Success(updatedYtMessage))
-                        }.onFailure {
-                            emit(LocalResource.Error<String>("$errorMessage: ${it.message}"))
-                        }
-                } else {
+                if (entry == null || setVideoId.isNullOrBlank()) {
                     emit(LocalResource.Error<String>("$errorMessage: SetVideoId is null"))
+                    return@flow
                 }
+                youTube
+                    .removeItemYouTubePlaylist(ytPlaylistId, song.videoId, setVideoId)
+                    .onSuccess {
+                        val nextTracks = localPlaylist.tracks?.toMutableList() ?: mutableListOf()
+                        nextTracks.remove(song.videoId)
+                        localDataSource.updateLocalPlaylistTracks(nextTracks, id)
+                        localDataSource.deletePairSongLocalPlaylist(id, song.videoId)
+                        // Nothing else ever deletes from set_video_id: a row left behind for an
+                        // entry YouTube no longer has would be sent again on the next lookup.
+                        // A legacy "" row is kept, since it may hold another playlist's entry
+                        // that the other playlist still falls back to.
+                        if (entry.youtubePlaylistId.isNotEmpty()) {
+                            localDataSource.deleteSetVideoId(entry.videoId, entry.youtubePlaylistId)
+                        }
+                        emit(LocalResource.Success(updatedYtMessage))
+                    }.onFailure {
+                        emit(LocalResource.Error<String>("$errorMessage: ${it.message}"))
+                    }
             } else {
+                val nextTracks = localPlaylist.tracks?.toMutableList() ?: mutableListOf()
+                nextTracks.remove(song.videoId)
+                localDataSource.updateLocalPlaylistTracks(nextTracks, id)
+                localDataSource.deletePairSongLocalPlaylist(id, song.videoId)
                 emit(LocalResource.Success(successMessage))
             }
+        }.flowOn(Dispatchers.IO)
+
+    override fun removeTrackFromYouTubePlaylist(
+        youtubePlaylistId: String,
+        videoId: String,
+        updatedYtMessage: String,
+        errorMessage: String,
+    ): Flow<LocalResource<String>> =
+        flow {
+            emit(LocalResource.Loading())
+            if (youtubePlaylistId.isBlank() || videoId.isBlank()) {
+                emit(LocalResource.Error<String>("$errorMessage: Invalid playlist or video ID"))
+                return@flow
+            }
+            val barePlaylistId = youtubePlaylistId.removePrefix("VL")
+            var entry = findSetVideoId(videoId, youtubePlaylistId)
+            if (entry == null || entry.setVideoId.isNullOrBlank()) {
+                getYouTubeSetVideoId(youtubePlaylistId).collect { }
+                entry = findSetVideoId(videoId, youtubePlaylistId)
+            }
+            var setVideoId = entry?.setVideoId
+            if (setVideoId.isNullOrBlank()) {
+                val fetchedPair = youTube
+                    .getYouTubePlaylistFullTracksWithSetVideoId(youtubePlaylistId)
+                    .getOrNull()
+                    ?.firstOrNull { it.first.id == videoId && it.second.isNotBlank() }
+                if (fetchedPair != null) {
+                    setVideoId = fetchedPair.second
+                    val fallbackEntry = SetVideoIdEntity(
+                        videoId = videoId,
+                        setVideoId = setVideoId,
+                        youtubePlaylistId = barePlaylistId,
+                    )
+                    localDataSource.insertSetVideoId(fallbackEntry)
+                    entry = fallbackEntry
+                }
+            }
+            val resolvedEntry = entry
+            if (resolvedEntry == null || setVideoId.isNullOrBlank()) {
+                emit(LocalResource.Error<String>("$errorMessage: SetVideoId is null"))
+                return@flow
+            }
+            youTube
+                .removeItemYouTubePlaylist(youtubePlaylistId, videoId, setVideoId)
+                .onSuccess {
+                    if (resolvedEntry.youtubePlaylistId.isNotEmpty()) {
+                        localDataSource.deleteSetVideoId(resolvedEntry.videoId, resolvedEntry.youtubePlaylistId)
+                    }
+                    emit(LocalResource.Success(updatedYtMessage))
+                }.onFailure {
+                    emit(LocalResource.Error<String>("$errorMessage: ${it.message}"))
+                }
         }.flowOn(Dispatchers.IO)
 
     /**
@@ -1067,6 +1127,146 @@ internal class LocalPlaylistRepositoryImpl(
      * Same position bookkeeping as [moveItemInSyncedPlaylist], without the YouTube API call:
      * shift the items between from/to by one, then place the moved item at the target position.
      */
+    override fun reorderPlaylistTracks(
+        playlistId: String,
+        newTracks: List<Track>,
+    ): Flow<LocalResource<String>> =
+        flow<LocalResource<String>> {
+            if (newTracks.size < 2) {
+                emit(LocalResource.Success("Playlist reordered & synced with YouTube Music"))
+                return@flow
+            }
+            emit(LocalResource.Loading())
+
+            val cleanYtId = playlistId.removePrefix("VL")
+            val allLocalPlaylists = localDataSource.getAllLocalPlaylists(limit = 1000, offset = 0)
+            val matchedLocal =
+                allLocalPlaylists.firstOrNull { lp ->
+                    lp.id.toString() == playlistId ||
+                        lp.youtubePlaylistId?.removePrefix("VL") == cleanYtId
+                }
+
+            val ytPlaylistId =
+                matchedLocal?.youtubePlaylistId?.takeIf { it.isNotBlank() }
+                    ?: if (cleanYtId.isNotBlank() && cleanYtId.all { it.isDigit().not() }) "VL$cleanYtId" else null
+
+            var syncedAnyToYouTube = false
+
+            if (!ytPlaylistId.isNullOrBlank()) {
+                val bareYtId = ytPlaylistId.removePrefix("VL")
+                val setVideoMap = mutableMapOf<String, String>()
+
+                // Populate any missing setVideoIds from YouTube playlist tracks
+                val needsFetch =
+                    newTracks.any { track ->
+                        track.videoId.isNotBlank() &&
+                            findSetVideoId(track.videoId, bareYtId) == null
+                    }
+                if (needsFetch) {
+                    youTube.getYouTubePlaylistFullTracksWithSetVideoId(ytPlaylistId).onSuccess { pairs ->
+                        pairs.forEach { (songItem, setVideoId) ->
+                            if (songItem.id.isNotBlank() && setVideoId.isNotBlank()) {
+                                localDataSource.insertSetVideoId(
+                                    SetVideoIdEntity(
+                                        videoId = songItem.id,
+                                        setVideoId = setVideoId,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                for (track in newTracks) {
+                    if (track.videoId.isNotBlank()) {
+                        val svId = findSetVideoId(track.videoId, bareYtId)?.setVideoId
+                        if (!svId.isNullOrBlank()) {
+                            setVideoMap[track.videoId] = svId
+                        }
+                    }
+                }
+
+                // Compute minimal move sequence matching desired order
+                val currentOrder = newTracks.mapNotNull { t ->
+                    t.videoId.takeIf { it.isNotBlank() && setVideoMap.containsKey(it) }
+                }.toMutableList()
+                val desiredOrder = currentOrder.toList()
+
+                if (currentOrder.size >= 2 && setVideoMap.size >= 2) {
+                    // Build desired order from original pairs if available
+                    val originalPairs =
+                        matchedLocal?.let { localDataSource.getAllPlaylistPairSongByPosition(it.id) }
+                            .orEmpty()
+                    val desiredByVid =
+                        newTracks.mapIndexedNotNull { index, track ->
+                            if (track.videoId.isNotBlank() && setVideoMap.containsKey(track.videoId)) {
+                                track.videoId to index
+                            } else {
+                                null
+                            }
+                        }.toMap()
+
+                    val working =
+                        if (originalPairs.isNotEmpty()) {
+                            originalPairs.mapNotNull { pair ->
+                                if (setVideoMap.containsKey(pair.songId)) pair.songId else null
+                            }.toMutableList()
+                        } else {
+                            currentOrder
+                        }
+
+                    val targetSequence =
+                        working.sortedBy { vid -> desiredByVid[vid] ?: Int.MAX_VALUE }
+
+                    for (targetIdx in targetSequence.indices) {
+                        val desiredVid = targetSequence[targetIdx]
+                        val curIdx = working.indexOf(desiredVid)
+                        if (curIdx != -1 && curIdx != targetIdx) {
+                            val movedSetVideoId = setVideoMap[desiredVid]
+                            val successorVid = working.getOrNull(targetIdx + 1)
+                            val successorSetVideoId = successorVid?.let { setVideoMap[it] }
+                            if (!movedSetVideoId.isNullOrBlank() && (successorVid == null || !successorSetVideoId.isNullOrBlank())) {
+                                youTube
+                                    .movePlaylistItem(
+                                        playlistId = bareYtId,
+                                        setVideoId = movedSetVideoId,
+                                        movedSetVideoIdSuccessor = successorSetVideoId,
+                                    ).onSuccess {
+                                        syncedAnyToYouTube = true
+                                        working.removeAt(curIdx)
+                                        val insertAt = if (curIdx < targetIdx) targetIdx - 1 else targetIdx
+                                        working.add(insertAt.coerceIn(0, working.size), desiredVid)
+                                    }.onFailure { e ->
+                                        Logger.e(TAG, "reorderPlaylistTracks move failed for $desiredVid: ${e.message}")
+                                    }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (matchedLocal != null) {
+                newTracks.forEachIndexed { index, track ->
+                    if (track.videoId.isNotBlank()) {
+                        localDataSource.insertPairSongLocalPlaylist(
+                            com.oblivion.nocturne.domain.data.entities.PairSongLocalPlaylist(
+                                playlistId = matchedLocal.id,
+                                songId = track.videoId,
+                                position = index,
+                                inPlaylist = com.oblivion.nocturne.domain.extension.now(),
+                            ),
+                        )
+                    }
+                }
+            }
+
+            if (syncedAnyToYouTube) {
+                emit(LocalResource.Success("Playlist reordered & synced with YouTube Music"))
+            } else {
+                emit(LocalResource.Success("Playlist reordering saved"))
+            }
+        }.flowOn(Dispatchers.IO)
+
     override fun moveItemInLocalPlaylist(
         playlistId: Long,
         fromIndex: Int,

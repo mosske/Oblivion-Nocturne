@@ -142,10 +142,8 @@
     <string name="buy_me_a_coffee">Bjud mig på en kaffe</string>
     <string name="developer_blog">Utvecklarblogg</string>
     <string name="developer_blog_tagline">Läs utvecklaranteckningar, guider &amp; material bakom kulisserna</string>
-    <string name="blog_promo_title">Nytt från utvecklaren</string>
-    <string name="blog_promo_message">Jag har precis startat OblivionNocturne-bloggen på github.com/mosske/Oblivion-Nocturne. Där berättar jag om hur OblivionNocturne kom till, fördjupar mig i musikteknik och delar anteckningar från utvecklingen. Ta en titt om du är nyfiken ✨</string>
-    <string name="visit_blog">Besök bloggen</string>
-    <string name="paypal">PayPal</string>
+<string name="blog_promo_message">Jag har precis startat OblivionNocturne-bloggen på github.com/mosske/Oblivion-Nocturne. Där berättar jag om hur OblivionNocturne kom till, fördjupar mig i musikteknik och delar anteckningar från utvecklingen. Ta en titt om du är nyfiken ✨</string>
+<string name="paypal">PayPal</string>
     <string name="title">Titel</string>
     <string name="custom_order">Egen ordning</string>
     <string name="album">Album</string>
@@ -714,8 +712,7 @@
     <string name="quit_app">Avsluta appen</string>
     <string name="local_tracking_title">Spara lyssningshistorik lokalt</string>
     <string name="local_tracking_description">Spara din lyssningshistorik i den lokala databasen</string>
-    <string name="blog_notification_title">Aviseringar om blogginlägg</string>
-    <string name="blog_notification_description">Få en avisering när ett nytt blogginlägg publiceras</string>
+<string name="blog_notification_description">Få en avisering när ett nytt blogginlägg publiceras</string>
     <string name="oblivionnocturne_charts">OblivionNocturne-topplistor</string>
     <string name="crossfading">Övertoning</string>
     <string name="your_320kbps_url">Din webbadress för 320 kbit/s</string>

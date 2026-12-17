@@ -83,6 +83,17 @@ class PlaylistViewModel(
 
     private var _tracks = MutableStateFlow<List<Track>>(emptyList())
     val tracks: StateFlow<List<Track>> = _tracks
+    private val savedOrderByPlaylist = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    private fun applySavedOrder(playlistId: String, rawTracks: List<Track>): List<Track> {
+        val cleanId = playlistId.removePrefix("VL")
+        val savedIds = savedOrderByPlaylist[cleanId] ?: savedOrderByPlaylist[playlistId] ?: return rawTracks
+        if (savedIds.isEmpty() || rawTracks.isEmpty()) return rawTracks
+        val byId = rawTracks.associateBy { it.videoId }
+        val ordered = savedIds.mapNotNull { byId[it] }
+        val remaining = rawTracks.filter { it.videoId !in savedIds.toSet() }
+        return if (ordered.isNotEmpty()) ordered + remaining else rawTracks
+    }
 
     private var _tracksListState = MutableStateFlow<ListState>(ListState.IDLE)
     val tracksListState: StateFlow<ListState> = _tracksListState
@@ -215,10 +226,10 @@ class PlaylistViewModel(
                                                 description = data.first.description,
                                                 trackCount = data.first.trackCount,
                                                 year = data.first.year,
-                                                privacy = data.first.privacy,
+                                                privacy = com.oblivion.nocturne.data.parser.normalizePlaylistVisibility(data.first.privacy, default = "PUBLIC"),
                                             ),
                                     )
-                                _tracks.value = data.first.tracks
+                                _tracks.value = applySavedOrder(currentPlaylistId.ifBlank { data.first.id }, data.first.tracks)
                                 _continuation.value = data.second
                                 if (data.second.isNullOrEmpty()) _tracksListState.value = ListState.PAGINATION_EXHAUST
                                 playlistRepository.insertRadioPlaylist(data.first.toPlaylistEntity())
@@ -239,6 +250,11 @@ class PlaylistViewModel(
                             is Resource.Success if (data != null) -> {
                                 Logger.d(tag, "Playlist data: $data")
                                 log("Playlist endpoint: ${data.first.shuffleEndpoint}")
+                                val initialPrivacy =
+                                    com.oblivion.nocturne.data.parser.normalizePlaylistVisibility(
+                                        data.first.privacy,
+                                        default = "PUBLIC",
+                                    )
                                 _uiState.value =
                                     Success(
                                         data =
@@ -256,9 +272,10 @@ class PlaylistViewModel(
                                                 year = data.first.year,
                                                 shuffleEndpoint = data.first.shuffleEndpoint,
                                                 radioEndpoint = data.first.radioEndpoint,
+                                                privacy = data.first.privacy,
                                             ),
                                     )
-                                _tracks.value = data.first.tracks
+                                _tracks.value = applySavedOrder(currentPlaylistId.ifBlank { data.first.id }, data.first.tracks)
                                 _continuation.value = data.second
                                 if (data.second.isNullOrEmpty()) _tracksListState.value = ListState.PAGINATION_EXHAUST
                                 getPlaylistEntity(id = data.first.id, playlistBrowse = data.first)
@@ -696,7 +713,19 @@ class PlaylistViewModel(
                         }
                     }
             } else {
-                makeToast("Successfully removed")
+                localPlaylistRepository
+                    .removeTrackFromYouTubePlaylist(
+                        youtubePlaylistId = normalizedTarget,
+                        videoId = track.videoId,
+                        updatedYtMessage = "Successfully removed",
+                        errorMessage = getString(Res.string.error),
+                    ).collect { res ->
+                        when (res) {
+                            is LocalResource.Success -> makeToast("Successfully removed")
+                            is LocalResource.Error -> makeToast(res.message ?: getString(Res.string.error))
+                            is LocalResource.Loading -> Unit
+                        }
+                    }
             }
         }
     }
@@ -705,7 +734,7 @@ class PlaylistViewModel(
         title: String,
         id: String,
     ) {
-        val currentPrivacy = (_uiState.value as? Success)?.data?.privacy?.ifBlank { "PRIVATE" } ?: "PRIVATE"
+        val currentPrivacy = com.oblivion.nocturne.data.parser.normalizePlaylistVisibility((_uiState.value as? Success)?.data?.privacy, default = "PUBLIC")
         val currentDesc = (_uiState.value as? Success)?.data?.description.orEmpty()
         updatePlaylistDetails(
             id = id,
@@ -740,6 +769,110 @@ class PlaylistViewModel(
                         }
                     }
                 }
+        }
+    }
+
+    fun reorderTracks(newTracks: List<Track>) {
+        _tracks.value = newTracks
+        val playlistId = currentPlaylistId
+        if (playlistId.isBlank() || newTracks.isEmpty()) return
+        viewModelScope.launch {
+            localPlaylistRepository
+                .reorderPlaylistTracks(
+                    playlistId = playlistId,
+                    newTracks = newTracks,
+                ).collect { res ->
+                    when (res) {
+                        is LocalResource.Success -> {
+                            makeToast(res.data ?: "Playlist reordered & synced with YouTube Music")
+                        }
+
+                        is LocalResource.Error -> {
+                            makeToast(res.message ?: getString(Res.string.error))
+                        }
+
+                        is LocalResource.Loading -> Unit
+                    }
+                }
+        }
+    }
+
+    fun reorderPlaylistTracks(
+        playlistId: String,
+        reorderedTracks: List<Track>,
+        onComplete: (Boolean) -> Unit,
+    ) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val current = _tracks.value
+                val orderedIds = reorderedTracks.map { it.videoId }.filter { it.isNotBlank() }
+                val updated =
+                    if (orderedIds.isNotEmpty() && current.isNotEmpty()) {
+                        val mapById = current.associateBy { it.videoId }
+                        orderedIds.mapNotNull { mapById[it] } +
+                            current.filter { it.videoId !in orderedIds }
+                    } else {
+                        reorderedTracks
+                    }
+
+                val targetId = playlistId.ifBlank { currentPlaylistId }.removePrefix("VL")
+                if (targetId.isNotBlank() && orderedIds.isNotEmpty()) {
+                    savedOrderByPlaylist[targetId] = orderedIds
+                    if (currentPlaylistId.isNotBlank()) {
+                        savedOrderByPlaylist[currentPlaylistId] = orderedIds
+                    }
+                }
+
+                if (updated.isNotEmpty()) {
+                    _tracks.value = updated
+                }
+
+                if (targetId.isNotBlank() && current.size >= 2 && updated.size >= 2) {
+                    val beforeIds = current.map { it.videoId }
+                    val afterIds = updated.map { it.videoId }
+                    val movedId =
+                        beforeIds.firstOrNull { id ->
+                            beforeIds.indexOf(id) != afterIds.indexOf(id)
+                        }
+                    if (movedId != null) {
+                        val fromIdx = beforeIds.indexOf(movedId)
+                        val toIdx = afterIds.indexOf(movedId)
+                        if (fromIdx >= 0 && toIdx >= 0 && fromIdx != toIdx) {
+                            val allLocal = localPlaylistRepository.getAllLocalPlaylists().firstOrNull().orEmpty()
+                            val matchedLocal = allLocal.firstOrNull { lp ->
+                                lp.id.toString() == playlistId ||
+                                    lp.id.toString() == currentPlaylistId ||
+                                    lp.youtubePlaylistId?.removePrefix("VL") == targetId
+                            }
+                            if (matchedLocal != null) {
+                                localPlaylistRepository
+                                    .moveItemInSyncedPlaylist(
+                                        playlistId = matchedLocal.id,
+                                        fromIndex = fromIdx,
+                                        toIndex = toIdx,
+                                    ).collect { res ->
+                                        when (res) {
+                                            is LocalResource.Error ->
+                                                Logger.w(tag, "reorderPlaylistTracks sync warning: ${res.message}")
+                                            is LocalResource.Success,
+                                            is LocalResource.Loading,
+                                            -> Unit
+                                        }
+                                    }
+                            }
+                        }
+                    }
+                }
+
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    onComplete(true)
+                }
+            } catch (e: Exception) {
+                Logger.e(tag, "reorderPlaylistTracks failed: ${e.message}")
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    onComplete(false)
+                }
+            }
         }
     }
 

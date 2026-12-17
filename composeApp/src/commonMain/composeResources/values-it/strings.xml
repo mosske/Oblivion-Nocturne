@@ -142,8 +142,7 @@
     <string name="buy_me_a_coffee">Offrimi un caffè</string>
     <string name="developer_blog">Blog degli sviluppatori</string>
     <string name="developer_blog_tagline">Leggi le note degli sviluppatori, i tutorial e i dietro le quinte</string>
-    <string name="blog_promo_title">Novità dagli sviluppatori</string>
-    <string name="visit_blog">Visita il blog</string>
+<string name="visit_blog">Visita il blog</string>
     <string name="paypal">PayPal</string>
     <string name="title">Titolo</string>
     <string name="custom_order">Ordine personalizzato</string>
@@ -662,8 +661,7 @@
     <string name="quit_app">Esci dall'applicazione</string>
     <string name="local_tracking_title">Tracciamento locale della cronologia degli ascolti</string>
     <string name="local_tracking_description">Registra la cronologia di ascolto nel database locale</string>
-    <string name="blog_notification_title">Notifiche post blog</string>
-    <string name="blog_notification_description">Ricevi una notifica quando viene pubblicato un nuovo post sul blog</string>
+<string name="blog_notification_description">Ricevi una notifica quando viene pubblicato un nuovo post sul blog</string>
     <string name="oblivionnocturne_charts">Classifica OblivionNocturne</string>
     <string name="crossfading">Dissolvenza incrociata</string>
     <string name="your_320kbps_url">Il tuo URL 320kbps</string>

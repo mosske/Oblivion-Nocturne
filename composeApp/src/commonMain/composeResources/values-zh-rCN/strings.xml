@@ -125,8 +125,7 @@
     <string name="buy_me_a_coffee">请我喝杯咖啡（捐赠）</string>
     <string name="developer_blog">开发者博客</string>
     <string name="developer_blog_tagline">阅读开发日志、教程及幕后花絮</string>
-    <string name="blog_promo_title">开发中的一些新内容</string>
-    <string name="visit_blog">访问博客</string>
+<string name="visit_blog">访问博客</string>
     <string name="paypal">PayPal</string>
     <string name="title">标题</string>
     <string name="custom_order">自定义顺序</string>
@@ -552,8 +551,7 @@
     <string name="quit_app">退出应用</string>
     <string name="local_tracking_title">在本地保存播放历史记录</string>
     <string name="local_tracking_description">将您的收听历史记录到本地数据库</string>
-    <string name="blog_notification_title">博客文章通知</string>
-    <string name="blog_notification_description">在开发者发布新博文时接收通知</string>
+<string name="blog_notification_description">在开发者发布新博文时接收通知</string>
     <string name="oblivionnocturne_charts">OblivionNocturne 排行榜</string>
     <string name="crossfading">交叉淡入淡出</string>
     <string name="your_320kbps_url">您的 320kbps URL</string>

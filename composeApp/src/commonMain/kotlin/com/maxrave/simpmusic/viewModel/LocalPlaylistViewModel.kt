@@ -991,7 +991,7 @@ class LocalPlaylistViewModel(
                                 id = pl.id,
                                 title = pl.title,
                                 description = pl.description,
-                                visibility = pl.visibility.ifBlank { "PRIVATE" },
+                                visibility = com.oblivion.nocturne.data.parser.normalizePlaylistVisibility(pl.visibility, default = "PRIVATE"),
                                 thumbnail = pl.thumbnail,
                                 inLibrary = pl.inLibrary,
                                 downloadState = pl.downloadState,

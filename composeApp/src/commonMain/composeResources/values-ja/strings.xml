@@ -140,10 +140,8 @@
     <string name="buy_me_a_coffee">コーヒーを奢る</string>
     <string name="developer_blog">開発者ブログ</string>
     <string name="developer_blog_tagline">開発ノートやチュートリアル &amp; 開発秘話を読む</string>
-    <string name="blog_promo_title">開発者からの新着情報</string>
-    <string name="blog_promo_message">OblivionNocturneのブログを github.com/mosske/Oblivion-Nocturne で公開しました！OblivionNocturneの開発の裏話や、音楽テクノロジーの掘り下げた解説、エンジニアリングに関する記事などを発信しています。興味があれば、ぜひ読んでみてください ✨</string>
-    <string name="visit_blog">ブログを見る</string>
-    <string name="paypal">PayPal</string>
+<string name="blog_promo_message">OblivionNocturneのブログを github.com/mosske/Oblivion-Nocturne で公開しました！OblivionNocturneの開発の裏話や、音楽テクノロジーの掘り下げた解説、エンジニアリングに関する記事などを発信しています。興味があれば、ぜひ読んでみてください ✨</string>
+<string name="paypal">PayPal</string>
     <string name="title">題名</string>
     <string name="custom_order">カスタム順</string>
     <string name="album">アルバム</string>
@@ -711,8 +709,7 @@
     <string name="quit_app">アプリを終了</string>
     <string name="local_tracking_title">再生履歴をローカルに保存</string>
     <string name="local_tracking_description">再生履歴をローカルデータベースに記録しま す</string>
-    <string name="blog_notification_title">ブログ投稿の通知</string>
-    <string name="blog_notification_description">新しいブログ投稿が公開されたときに通知されます</string>
+<string name="blog_notification_description">新しいブログ投稿が公開されたときに通知されます</string>
     <string name="oblivionnocturne_charts">OblivionNocturne チャート</string>
     <string name="crossfading">クロスフェード</string>
     <string name="your_320kbps_url">320kbpsのURL</string>

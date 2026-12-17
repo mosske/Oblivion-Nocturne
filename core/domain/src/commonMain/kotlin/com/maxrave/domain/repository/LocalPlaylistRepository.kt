@@ -84,6 +84,11 @@ interface LocalPlaylistRepository {
      * @param toIndex The target index to move the item to (0-based, in CustomOrder)
      * @return Flow<LocalResource<String>> success/error message
      */
+    fun reorderPlaylistTracks(
+        playlistId: String,
+        newTracks: List<com.oblivion.nocturne.domain.data.model.browse.album.Track>,
+    ): Flow<LocalResource<String>>
+
     fun moveItemInLocalPlaylist(
         playlistId: Long,
         fromIndex: Int,
@@ -202,6 +207,13 @@ interface LocalPlaylistRepository {
         id: Long,
         song: SongEntity,
         successMessage: String,
+        updatedYtMessage: String,
+        errorMessage: String,
+    ): Flow<LocalResource<String>>
+
+    fun removeTrackFromYouTubePlaylist(
+        youtubePlaylistId: String,
+        videoId: String,
         updatedYtMessage: String,
         errorMessage: String,
     ): Flow<LocalResource<String>>

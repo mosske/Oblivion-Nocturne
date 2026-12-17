@@ -145,10 +145,8 @@
     <string name="buy_me_a_coffee">קנה לי קפה</string>
     <string name="developer_blog">בלוג המפתח</string>
     <string name="developer_blog_tagline">קרא הערות מפתח, מדריכים &amp; ומאחורי-הקלעים</string>
-    <string name="blog_promo_title">משהו חדש מהמפתח</string>
-    <string name="blog_promo_message">השקתי את הבלוג של OblivionNocturne ב-github.com/mosske/Oblivion-Nocturne - אני משתף את הסיפור מאחורי OblivionNocturne, צלילות מעמיקות בטכנולוגיית מוזיקה והערות הנדסיות. קראו אותו אם אתם סקרנים ✨</string>
-    <string name="visit_blog">בקרו בבלוג</string>
-    <string name="paypal">PayPal</string>
+<string name="blog_promo_message">השקתי את הבלוג של OblivionNocturne ב-github.com/mosske/Oblivion-Nocturne - אני משתף את הסיפור מאחורי OblivionNocturne, צלילות מעמיקות בטכנולוגיית מוזיקה והערות הנדסיות. קראו אותו אם אתם סקרנים ✨</string>
+<string name="paypal">PayPal</string>
     <string name="title">כותרת</string>
     <string name="custom_order">הזמנה מותאמת אישית</string>
     <string name="album">אלבום</string>
@@ -719,8 +717,7 @@ OblivionNocturne תמיד בחינם וללא פרסומות \n\nנבנה ב-❤
     <string name="quit_app">סגור אפליקציה</string>
     <string name="local_tracking_title">היסטוריית האזנה למעקב מקומי</string>
     <string name="local_tracking_description">רשום את היסטוריית ההאזנה שלך למסד הנתונים המקומי</string>
-    <string name="blog_notification_title">עדכוני פוסט הבלוג</string>
-    <string name="blog_notification_description">קבל התראה כאשר פוסט בלוג חדש מפורסם</string>
+<string name="blog_notification_description">קבל התראה כאשר פוסט בלוג חדש מפורסם</string>
     <string name="oblivionnocturne_charts">מצעדי OblivionNocturne</string>
     <string name="crossfading">משלב בין השירים</string>
     <string name="your_320kbps_url">קישור ה-320kbps שלך</string>

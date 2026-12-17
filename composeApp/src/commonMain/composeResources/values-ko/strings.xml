@@ -125,8 +125,7 @@
     <string name="buy_me_a_coffee">Buy me a coffee</string>
     <string name="developer_blog">개발자 블로그</string>
     <string name="developer_blog_tagline">개발 노트, 튜토리얼 &amp; 비하인드 스토리를 읽어보세요</string>
-    <string name="blog_promo_title">개발자의 새로운 소식</string>
-    <string name="visit_blog">블로그 방문하기</string>
+<string name="visit_blog">블로그 방문하기</string>
     <string name="paypal">PayPal</string>
     <string name="title">제목</string>
     <string name="custom_order">사용자 지정 순서</string>
@@ -576,8 +575,7 @@
     <string name="quit_app">앱 종료</string>
     <string name="local_tracking_title">로컬 재생 기록 추적</string>
     <string name="local_tracking_description">로컬 데이터베이스에 나의 재생 기록 저장</string>
-    <string name="blog_notification_title">블로그 포스트 알림</string>
-    <string name="blog_notification_description">새로운 블로그가 올라오면 알림 받기</string>
+<string name="blog_notification_description">새로운 블로그가 올라오면 알림 받기</string>
     <string name="oblivionnocturne_charts">Simpmusic 차트</string>
     <string name="crossfading">크로스페이드 중</string>
     <string name="your_320kbps_url">320kbps URL</string>
